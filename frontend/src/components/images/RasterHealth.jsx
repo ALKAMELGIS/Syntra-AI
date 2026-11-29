@@ -62,7 +62,10 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
   }
   async function go() {
     setBusy(true); setErr(null);
-    try { onPlaced?.(await api.georeference(imageId, { bounds })); } catch (e) { setErr(e.detail?.message || e.detail || e.message); }
+    try { onPlaced?.(await api.georeference(imageId, { bounds })); } catch (e) {
+      // an engine started before this feature answers 404: it needs a restart
+      setErr(e.status === 404 ? "Engine out of date · close the Syntra windows and run start-local.bat" : e.detail?.message || e.detail || e.message);
+    }
     setBusy(false);
   }
   const field = (k, l, hint) => (

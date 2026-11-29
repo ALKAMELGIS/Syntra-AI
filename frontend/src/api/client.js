@@ -5,7 +5,7 @@
 const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 export const API_BASE = BASE;
 // the engine level this interface needs (backend/app/main.py API_LEVEL); lower = an engine started before an update
-export const ENGINE_API = 5;
+export const ENGINE_API = 6;
 
 // Optional shared API key (matches SYNTRA_API_KEY on the backend). Set
 // VITE_API_KEY in frontend/.env for builds that talk to a protected server.
@@ -72,6 +72,7 @@ async function handle(res) {
     const message = res.status === 402 && detail?.message ? detail.message : failureMessage(res.status, detail);
     const err = new Error(message);
     err.detail = detail;
+    err.status = res.status;
     throw err;
   }
   return res.json();

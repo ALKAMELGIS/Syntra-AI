@@ -135,7 +135,7 @@ def health():
     return {"status": "ok", "service": "syntra-ai-detection-engine", "api": API_LEVEL}
 
 
-API_LEVEL = 5          # 2: /api/rs · 3: accounts, credits, admin · 4: box prompts · 5: UTF-8 training on Windows
+API_LEVEL = 6          # 2: /api/rs · 3: accounts, credits, admin · 4: box prompts · 5: UTF-8 training on Windows · 6: similar, pictures, georeference
 
 
 # One process for both: when SYNTRA_STATIC_DIR names the built interface (frontend/dist),
