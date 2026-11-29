@@ -35,12 +35,15 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
   const [c, setC] = useState({ lng: "", lat: "", w: "" });
   const [edges, setEdges] = useState(() => (box ? box.map((v) => v.toFixed(6)) : ["", "", "", ""]));
   const [picking, setPicking] = useState(false);
+  const [view, setView] = useState(() => window.syntraView || null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   useEffect(() => {
     const got = (e) => { setPicking(false); setC((v) => ({ ...v, lng: e.detail.lng.toFixed(6), lat: e.detail.lat.toFixed(6) })); };
+    const seen = (e) => setView(e.detail);
     window.addEventListener("syntra:point-picked", got);
-    return () => { window.removeEventListener("syntra:point-picked", got); window.dispatchEvent(new Event("syntra:pick-clear")); };
+    window.addEventListener("syntra:view", seen);
+    return () => { window.removeEventListener("syntra:point-picked", got); window.removeEventListener("syntra:view", seen); window.dispatchEvent(new Event("syntra:pick-clear")); };
   }, []);
   const num = (v) => parseFloat(String(v).replace(",", "."));
   let bounds = null;
@@ -48,7 +51,9 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
     const n = edges.map(num);
     if (n.every(Number.isFinite) && n[0] < n[2] && n[1] < n[3]) bounds = n;
   } else {
-    const lng = num(c.lng), lat = num(c.lat), w = num(c.w);
+    // left empty: the map's view gives the centre and the width (zoom the map to the picture's area)
+    const lng = c.lng === "" ? view?.lng : num(c.lng), lat = c.lat === "" ? view?.lat : num(c.lat);
+    const w = c.w === "" ? view?.widthM : num(c.w);
     if ([lng, lat, w].every(Number.isFinite) && w > 0 && Math.abs(lat) < 85 && size?.[0] && size?.[1]) {
       const h = (w * size[1]) / size[0];
       const dLng = w / 2 / (111320 * Math.cos((lat * Math.PI) / 180)), dLat = h / 2 / 110574;
@@ -60,8 +65,8 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
     try { onPlaced?.(await api.georeference(imageId, { bounds })); } catch (e) { setErr(e.detail?.message || e.detail || e.message); }
     setBusy(false);
   }
-  const field = (k, l, cls = "") => (
-    <input className={`train-input mono ${cls}`} inputMode="decimal" placeholder={l} aria-label={l}
+  const field = (k, l, hint) => (
+    <input className="train-input mono" inputMode="decimal" placeholder={hint || l} aria-label={l}
            value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
   );
   return (
@@ -72,11 +77,11 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
       </div>
       {how === "centre" ? (
         <div className="pic-centre">
-          {field("lng", "Longitude")}
-          {field("lat", "Latitude")}
+          {field("lng", "Longitude", view && `${view.lng.toFixed(5)}`)}
+          {field("lat", "Latitude", view && `${view.lat.toFixed(5)}`)}
           <button type="button" className={`rh-pin ${picking ? "on" : ""}`} aria-label="Pin on the map" title="Pin on the map"
                   onClick={() => { onFocus?.(); setPicking(true); window.dispatchEvent(new Event("syntra:pick-point")); }}><IconPin /></button>
-          {field("w", "Width on the ground")}
+          {field("w", "Width on the ground", view && `Width ${Math.round(view.widthM)}`)}
           <span className="train-dim mono">m</span>
         </div>
       ) : (

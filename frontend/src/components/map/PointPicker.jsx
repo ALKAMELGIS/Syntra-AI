@@ -29,9 +29,18 @@ export default function PointPicker() {
       window.addEventListener("keydown", key);
     }
     const clear = () => { if (pin) { pin.remove(); pin = null; } };
+    // the visible view, for panels that place things by it ("syntra:view")
+    const view = () => {
+      const b = map.getBounds(), c = map.getCenter();
+      window.syntraView = { west: b.getWest(), east: b.getEast(), south: b.getSouth(), north: b.getNorth(),
+                            lat: c.lat, lng: c.lng, widthM: map.distance([c.lat, b.getWest()], [c.lat, b.getEast()]) };
+      window.dispatchEvent(new CustomEvent("syntra:view", { detail: window.syntraView }));
+    };
+    view();
+    map.on("moveend", view);
     window.addEventListener("syntra:pick-point", arm);
     window.addEventListener("syntra:pick-clear", clear);
-    return () => { stop(); clear(); window.removeEventListener("syntra:pick-point", arm); window.removeEventListener("syntra:pick-clear", clear); };
+    return () => { map.off("moveend", view); stop(); clear(); window.removeEventListener("syntra:pick-point", arm); window.removeEventListener("syntra:pick-clear", clear); };
   }, [map]);
   return null;
 }
