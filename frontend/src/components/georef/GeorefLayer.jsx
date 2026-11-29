@@ -34,19 +34,25 @@ export default function GeorefLayer({ geo, onGeo }) {
     pane.appendChild(el);
     img.current = el;
     marks.current = L.layerGroup().addTo(map);
-    function place() {
+    // Pinned to the map like Leaflet's own image overlays: its layer position only
+    // changes with the zoom (panning moves the whole pane), and during the zoom
+    // animation it is moved to where the new zoom puts it, with the same easing.
+    el.classList.add("leaflet-zoom-animated");
+    function draw(toLayer) {
       const g = live.current.geo;
       if (!el.naturalWidth || !g?.corners) { el.style.display = "none"; return; }
       el.style.display = "";
       el.style.width = `${el.naturalWidth}px`;
       el.style.height = `${el.naturalHeight}px`;
-      const q = g.corners.map((c) => map.latLngToLayerPoint(c));
-      el.style.transform = matrix3d(el.naturalWidth, el.naturalHeight, q);
+      el.style.transform = matrix3d(el.naturalWidth, el.naturalHeight, g.corners.map(toLayer));
       el.style.opacity = String(g.opacity ?? 0.6);
     }
+    const place = () => draw((c) => map.latLngToLayerPoint(c));
+    const animate = (e) => draw((c) => map._latLngToNewLayerPoint(c, e.zoom, e.center));
     placeRef.current = place;
-    map.on("zoom viewreset move zoomanim", place);
-    return () => { map.off("zoom viewreset move zoomanim", place); el.remove(); marks.current?.remove(); };
+    map.on("zoomend viewreset", place);
+    map.on("zoomanim", animate);
+    return () => { map.off("zoomend viewreset", place); map.off("zoomanim", animate); el.remove(); marks.current?.remove(); };
   }, [map, geo?.image?.image_id]);
 
   useEffect(() => { placeRef.current?.(); }, [geo?.corners, geo?.opacity]);
