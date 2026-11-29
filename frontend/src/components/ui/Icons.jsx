@@ -231,3 +231,6 @@ export const IconSimilar = (p) => (
 export const IconImage = (p) => (
   <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-5 4 4 3-3 4 4" /></svg>
 );
+export const IconPin = (p) => (
+  <svg {...base} {...p}><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z" /><circle cx="12" cy="10" r="2" /></svg>
+);

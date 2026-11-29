@@ -4,6 +4,7 @@ import L from "leaflet";
 import { api } from "../../api/client";
 import { MapContainer, TileLayer, WMSTileLayer, GeoJSON, ImageOverlay, Popup } from "react-leaflet";
 import MapDrawTools from "./MapDrawTools.jsx";
+import PointPicker from "./PointPicker.jsx";
 import AnnotationLayer from "../labels/AnnotationTool.jsx";
 import LabelRail from "../labels/LabelRail.jsx";
 import ImageLibrary from "../images/ImageLibrary.jsx";
@@ -405,6 +406,7 @@ export default function MapView({
           }
         />
         <AnnotationLayer {...labels} />
+        <PointPicker />
       </MapContainer>
       {bm && !tiles.ok && tiles.failed >= 4 && (
         <p className="basemap-note" role="status">

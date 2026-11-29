@@ -2627,3 +2627,10 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .pic-edges { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .pic-edges .link-button { grid-column: span 2; justify-self: start; }
 .rh-place { display: grid; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--panel-border); }
+.pic-centre { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 4px; align-items: center; }
+.pic-centre input:nth-of-type(3) { grid-column: span 2; }
+.rh-pin { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--panel-border); border-radius: var(--radius-control); background: none; color: var(--text-dim); cursor: pointer; transition: background-color var(--ease), color var(--ease); }
+.rh-pin:hover, .rh-pin.on { background: var(--hover-bg); color: var(--accent); }
+.rh-pin svg { font-size: var(--fs-16); }
+.leaflet-container.picking { cursor: crosshair; }
+.pick-pin { border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
