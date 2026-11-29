@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { SaveSamples } from "./SamplesStore.jsx";
 import TrainSetup, { placeReady } from "./TrainSetup.jsx";
 import BasemapSource from "./BasemapSource.jsx";
+import PictureSource from "./PictureSource.jsx";
 import { api, ENGINE_API, API_BASE } from "../../api/client.js";
 import { classColor, isArea, CHECK_AREA } from "../labels/AnnotationTool.jsx";
 import LabelTools from "../labels/LabelTools.jsx";
-import { IconChevronDown, IconClose, IconFolder, IconMap, IconUpload } from "../ui/Icons.jsx";
+import { IconChevronDown, IconClose, IconFolder, IconMap, IconUpload, IconImage } from "../ui/Icons.jsx";
 
 // Train your own model, beside the map, in five steps:
 //   Setup    where training runs: Hugging Face GPU, RunPod GPU or this computer (TrainSetup.jsx)
@@ -231,10 +232,15 @@ export default function TrainPanel({
                         onClick={() => setSrcMenu((v) => (v === "basemap" ? "menu" : "basemap"))}>
                   <IconMap /> Basemap area
                 </button>
+                <button type="button" role="menuitem" className={`lt-src-item ${srcMenu === "picture" ? "on" : ""}`}
+                        onClick={() => setSrcMenu((v) => (v === "picture" ? "menu" : "picture"))}>
+                  <IconImage /> Picture (PNG, JPEG)
+                </button>
                 <input ref={fileRef} type="file" accept=".tif,.tiff" hidden onChange={(e) => { setSrcMenu(null); uploadFile(e); }} />
               </div>
             )}
             {srcMenu === "basemap" && <BasemapSource aoi={aoi} onImage={(img) => { onImageChange(img); setSrcMenu(null); }} />}
+            {srcMenu === "picture" && <PictureSource aoi={aoi} onImage={(img) => { onImageChange(img); setSrcMenu(null); }} />}
             {upload?.error && <p className="train-error">{upload.error}</p>}
 
           {image && <LabelTools open={open && step === 1} classes={classes} counts={counts} activeClass={activeClass}

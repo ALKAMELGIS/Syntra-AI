@@ -414,6 +414,14 @@ for when it is exposed to a network (all in `backend/.env.example`):
   row has a delete button: the class and its labels go, after a confirmation
   when it has labels. Verified with Playwright: 3 classes added from the
   library, one deleted.
+- **Pictures (PNG, JPEG) as images** (Train > Label > Image > Change > Picture;
+  `POST /api/images/picture`, `app/engine/georef_image.py`): placed by a world
+  file picked with it (.pgw/.jgw/.wld, with its .prj or a chosen CRS), a GDAL
+  .aux.xml, the picture's edges in lon/lat (stretched over that box in Web
+  Mercator; the drawn area fills them in), or 3+ control points (least-squares
+  affine, RMS kept). Written as an RGB GeoTIFF into the library. A picture with
+  none of these is refused, never guessed. Verified: `test_georef_picture_offline.py`
+  (5), Playwright: a PNG placed by its edges opens on the map.
 - **Similar to selected** (G, in the Auto segment group, and a Similar button
   on the selection bar; `app/engine/similar.py`, `POST /api/images/{id}/similar`):
   the selected labels (or the last one drawn) are matched over the view as

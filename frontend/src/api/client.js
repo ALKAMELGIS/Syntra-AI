@@ -205,6 +205,7 @@ export const api = {
   googleBasemapSave: (key) => request(`${BASE}/basemaps/google`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }).then(handle),
   basemapSources: () => request(`${BASE}/images/basemap-sources`).then(handle),
   fromBasemap: (body) => request(`${BASE}/images/from-basemap`, json(body)).then(handle),
+  fromPicture: (form) => request(`${BASE}/images/picture`, { method: "POST", body: form }).then(handle),
   hosting: () => request(`${BASE}/compute/hosting`).then(handle),
   runpodStatus: () => request(`${BASE}/cloud/runpod`).then(handle),
   runpodSave: (key) => request(`${BASE}/cloud/runpod`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }).then(handle),

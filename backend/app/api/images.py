@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
@@ -182,6 +182,51 @@ async def from_basemap(body: FromBasemap, request: Request, background_tasks: Ba
         raise HTTPException(422, detail=str(exc))
     entry = await _register(dest, filename, image_id, background_tasks)
     entry.update(source=f"basemap:{body.source}", capture=info)
+    _save_dict(dest, entry)
+    return _fresh(_claim(entry, request))
+
+
+@router.post("/picture")
+async def from_picture(request: Request, background_tasks: BackgroundTasks, file: UploadFile,
+                       world: UploadFile | None = None, prj: UploadFile | None = None, aux: UploadFile | None = None,
+                       crs: str | None = Form(None), bounds: str | None = Form(None), points: str | None = Form(None)):
+    """A PNG or JPEG made into a GeoTIFF in the library: placed by its world file
+    (+ .prj), its .aux.xml, the edges given (lon/lat) or control points (app.engine.georef_image)."""
+    import json
+    import tempfile
+
+    from app.engine import georef_image as gi
+
+    name = file.filename or "picture.png"
+    if not name.lower().endswith(gi.PICTURE_EXT):
+        raise HTTPException(400, detail="Choose a PNG or JPEG picture")
+    text = lambda f: f.file.read().decode("utf-8", errors="replace") if f is not None else None  # noqa: E731
+    try:
+        kw = {"world": text(world), "prj": text(prj), "aux_xml": text(aux), "crs": crs or None,
+              "bounds": json.loads(bounds) if bounds else None, "points": json.loads(points) if points else None}
+    except ValueError:
+        raise HTTPException(422, detail="bounds and points must be JSON")
+    settings.ensure_dirs()
+    image_id = str(uuid.uuid4())
+    filename = safe_filename(Path(name).stem + ".tif")
+    dest = _library_path(image_id, filename)
+    limit = settings.MAX_UPLOAD_MB * 1024 * 1024
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / safe_filename(name)
+        size = 0
+        with open(src, "wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, detail=f"The picture is over {settings.MAX_UPLOAD_MB} MB")
+                out.write(chunk)
+        try:
+            info = await run_in_threadpool(gi.make_geotiff, src, dest, **kw)
+        except gi.GeorefError as exc:
+            dest.unlink(missing_ok=True)
+            raise HTTPException(422, detail=str(exc))
+    entry = await _register(dest, filename, image_id, background_tasks)
+    entry.update(source=f"picture:{info['how']}", georef=info)
     _save_dict(dest, entry)
     return _fresh(_claim(entry, request))
 

@@ -228,3 +228,6 @@ export const IconReshape = (p) => (
 export const IconSimilar = (p) => (
   <svg {...base} {...p}><rect x="3" y="3" width="8" height="8" /><rect x="13" y="13" width="8" height="8" strokeDasharray="2 2" /><rect x="13" y="3" width="8" height="8" strokeDasharray="2 2" /></svg>
 );
+export const IconImage = (p) => (
+  <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-5 4 4 3-3 4 4" /></svg>
+);
