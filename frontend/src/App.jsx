@@ -361,6 +361,12 @@ export default function App({ user = null, onSignOut = null }) {
   }
   // several labels selected at once (box, lasso, Shift+click): delete or change class together
   const [selectedIds, setSelectedIds] = useState([]);
+  // Georeference saved a placed copy: open it
+  useEffect(() => {
+    const saved = (e) => setImage(e.detail);
+    window.addEventListener("syntra:georef-saved", saved);
+    return () => window.removeEventListener("syntra:georef-saved", saved);
+  }, []);
   // snapping to other labels' corners and edges while drawing and editing (kept in this browser)
   const [snap, setSnap] = useState(() => { try { return localStorage.getItem("syntra_snap") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("syntra_snap", snap ? "1" : "0"); } catch { /* private mode */ } }, [snap]);

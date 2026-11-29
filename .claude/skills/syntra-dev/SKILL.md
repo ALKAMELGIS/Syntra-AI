@@ -315,4 +315,9 @@ floors; model weights never go in git.
 - A tool that replaces labels saves the new ones first, then deletes the old,
   and registers one Undo step (`replaceLabels` in App.jsx).
 - Drawing tools honour Snapping (`snap` prop, Ctrl skips it).
+- Map tools that live outside the label rail (Georeference, pickers) talk to
+  the map through window events (`syntra:georef-open`, `syntra:pick-point`,
+  `syntra:view`) and a layer component inside the MapContainer; keep their
+  state in one object patched with `onGeo`-style updates, and never keep a
+  function on a ref object that is replaced every render.
 

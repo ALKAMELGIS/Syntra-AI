@@ -234,3 +234,25 @@ export const IconImage = (p) => (
 export const IconPin = (p) => (
   <svg {...base} {...p}><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z" /><circle cx="12" cy="10" r="2" /></svg>
 );
+// Georeference tools
+export const IconMaximize = (p) => (
+  <svg {...base} {...p}><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /><rect x="8" y="8" width="8" height="8" /></svg>
+);
+export const IconMove = (p) => (
+  <svg {...base} {...p}><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /></svg>
+);
+export const IconScale = (p) => (
+  <svg {...base} {...p}><rect x="3" y="11" width="10" height="10" /><path d="M14 10l7-7M15 3h6v6" /></svg>
+);
+export const IconRotate = (p) => (
+  <svg {...base} {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+);
+export const IconFlip = (p) => (
+  <svg {...base} {...p}><path d="M12 3v18" strokeDasharray="2 2" /><path d="M9 7 3 17h6ZM15 7l6 10h-6Z" /></svg>
+);
+export const IconCrosshair = (p) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="7" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></svg>
+);
+export const IconWand = (p) => (
+  <svg {...base} {...p}><path d="m4 20 11-11M14 4v2M19 9h2M17.5 6.5 19 5M9 4l.5 1.5M19 14l1.5.5" /><path d="m13 8 3 3" /></svg>
+);

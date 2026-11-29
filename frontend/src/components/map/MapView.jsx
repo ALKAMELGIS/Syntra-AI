@@ -5,6 +5,8 @@ import { api } from "../../api/client";
 import { MapContainer, TileLayer, WMSTileLayer, GeoJSON, ImageOverlay, Popup } from "react-leaflet";
 import MapDrawTools from "./MapDrawTools.jsx";
 import PointPicker from "./PointPicker.jsx";
+import GeorefLayer from "../georef/GeorefLayer.jsx";
+import GeorefPanel from "../georef/GeorefPanel.jsx";
 import AnnotationLayer from "../labels/AnnotationTool.jsx";
 import LabelRail from "../labels/LabelRail.jsx";
 import ImageLibrary from "../images/ImageLibrary.jsx";
@@ -45,6 +47,17 @@ export default function MapView({
     onPanel?.((p) => (next ? name : p === name ? null : p));
   }];
   const [legendOpen, setLegendOpen] = usePanel("layers");
+  // Georeference: a picture with no coordinates, placed by hand and control points
+  const [geo, setGeo] = useState(null);
+  const patchGeo = useCallback((p) => setGeo((g) => (g ? { ...g, ...p } : g)), []);
+  useEffect(() => {
+    const open = (e) => {
+      setGeo({ image: e.detail, corners: null, points: [], transform: "affine", opacity: 0.6, mode: null });
+      setTimeout(() => window.dispatchEvent(new Event("syntra:georef-fit")), 50);
+    };
+    window.addEventListener("syntra:georef-open", open);
+    return () => window.removeEventListener("syntra:georef-open", open);
+  }, []);
   const [imageLayer, setImageLayerRaw] = useState(() => {
     try { return { visible: true, opacity: 1, ...JSON.parse(localStorage.getItem(LAYER_KEY) || "{}") }; } catch { return { visible: true, opacity: 1 }; }
   });
@@ -407,6 +420,7 @@ export default function MapView({
         />
         <AnnotationLayer {...labels} />
         <PointPicker />
+        {geo && <GeorefLayer geo={geo} onGeo={patchGeo} />}
       </MapContainer>
       {bm && !tiles.ok && tiles.failed >= 4 && (
         <p className="basemap-note" role="status">
@@ -449,6 +463,10 @@ export default function MapView({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
+      {geo && (
+        <GeorefPanel geo={geo} onGeo={patchGeo} onClose={() => setGeo(null)}
+                     onSaved={(img) => { setGeo(null); window.dispatchEvent(new CustomEvent("syntra:georef-saved", { detail: img })); }} />
+      )}
       <LayersPanel
         open={legendOpen} onClose={() => setLegendOpen(false)}
         layers={vlayers} onPatch={patchLayer} onMove={moveLayer} onRemove={removeLayer} onZoom={zoomTo} onTable={openTable}

@@ -98,3 +98,32 @@ def test_a_tif_without_a_crs_is_placed_as_a_new_image(client, tmp_path):
         assert ds.crs.to_epsg() == 3857 and ds.width == 120
     # already placed: refused
     assert client.post(f"/api/images/{new['image_id']}/georeference", json={"bounds": [55.3, 25.1, 55.31, 25.11]}).status_code == 422
+
+
+def _raw(client, tmp_path):
+    from rasterio.transform import Affine
+    raw = tmp_path / "pic.tif"
+    with rasterio.open(raw, "w", driver="GTiff", width=200, height=100, count=3, dtype="uint8", transform=Affine.identity()) as f:
+        f.write(np.full((3, 100, 200), 120, np.uint8))
+    with open(raw, "rb") as fh:
+        return client.post("/api/images", files={"file": ("pic.tif", fh, "image/tiff")}).json()
+
+
+def test_fit_then_save_with_control_points_and_with_corners(client, tmp_path):
+    info = _raw(client, tmp_path)
+    pts = [{"px": [0, 0], "lonlat": [56.36, 25.161]}, {"px": [200, 0], "lonlat": [56.362, 25.161]},
+           {"px": [200, 100], "lonlat": [56.362, 25.16]}, {"px": [0, 100], "lonlat": [56.36, 25.16]}]
+    fit = client.post(f"/api/images/{info['image_id']}/georef/fit", json={"points": pts, "transform": "affine"}).json()
+    assert fit["rms_m"] < 1 and len(fit["corners"]) == 4
+    r = client.post(f"/api/images/{info['image_id']}/georeference", json={"points": pts, "transform": "projective"})
+    assert r.status_code == 200, r.text
+    r = client.post(f"/api/images/{info['image_id']}/georeference", json={"corners": [p["lonlat"] for p in pts]})
+    assert r.status_code == 200, r.text
+    with opened(client, r.json()) as ds:
+        assert ds.crs.to_epsg() == 3857 and ds.count == 4
+
+
+def test_auto_needs_a_reference_image_there(client, tmp_path):
+    info = _raw(client, tmp_path)
+    r = client.post(f"/api/images/{info['image_id']}/georef/auto", json={"corners": [[56.36, 25.161], [56.362, 25.161], [56.362, 25.16], [56.36, 25.16]]})
+    assert r.status_code == 422 and "library" in r.json()["detail"]

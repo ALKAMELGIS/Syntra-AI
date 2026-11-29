@@ -414,6 +414,18 @@ for when it is exposed to a network (all in `backend/.env.example`):
   row has a delete button: the class and its labels go, after a confirmation
   when it has labels. Verified with Playwright: 3 classes added from the
   library, one deleted.
+- **Georeference panel** (as in ArcGIS Pro; opened from the raster check of an
+  image with no CRS; `components/georef/`, `app/engine/georef_fit.py`):
+  Prepare (Fit to view, Move, Scale, Rotate, Flip, Centre, see-through), Adjust
+  (Add points: a click on the picture then on the map; Auto: ORB matches with a
+  georeferenced library image where the picture is roughly placed, RANSAC
+  projective, spread over a 5 x 5 grid; Import / Export `x y X Y` text, ArcGIS
+  style), Transformation (Similarity 2, 1st order 3, Projective 4, 2nd order 6
+  points), each point's residual in metres and RMS, fitted live (the picture
+  follows), and Save GeoTIFF: a north-up EPSG:3857 copy with an alpha band,
+  resampled bilinear strip by strip. Verified: `test_georef_fit_offline.py` (8:
+  each transformation, a bad point's residual, refusals, the warp's placement,
+  auto points), `homography.test.mjs`, Playwright: rotate, 4 points, save.
 - **Pictures (PNG, JPEG) as images** (Train > Label > Image > Change > Picture;
   `POST /api/images/picture`, `app/engine/georef_image.py`): placed by a world
   file picked with it (.pgw/.jgw/.wld, with its .prj or a chosen CRS), a GDAL

@@ -185,7 +185,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       {mode === "local" ? null : mode === "single" ? (
         <>
           <div className="dropzone-wrap">
-          {image?.health && !uploading && <RasterHealth health={image.health} optimizing={optimizing} imageId={image.image_id} size={[image.width, image.height]} aoi={aoi} onPlaced={onImageUploaded} />}
+          {image?.health && !uploading && <RasterHealth health={image.health} optimizing={optimizing} imageId={image.image_id} size={[image.width, image.height]} aoi={aoi} onPlaced={onImageUploaded} georefImage={image} />}
           <div
             className={`dropzone ${dragOver ? "drag-over" : ""}`}
             onClick={() => fileInput.current?.click()}

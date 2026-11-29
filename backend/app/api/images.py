@@ -234,6 +234,72 @@ async def from_picture(request: Request, background_tasks: BackgroundTasks, file
 class Georeference(BaseModel):
     bounds: list[float] | None = None       # the image's edges [west, south, east, north]
     points: list[dict] | None = None        # [{"px": [col, row], "lonlat": [lon, lat]}, ...]
+    corners: list[list[float]] | None = None  # where its 4 corners go (lon/lat), top-left clockwise
+    transform: str | None = None            # similarity | affine | projective | poly2 (with points)
+
+
+class GeorefFit(BaseModel):
+    points: list[dict]
+    transform: str = "affine"
+
+
+class GeorefAuto(BaseModel):
+    corners: list[list[float]]              # the picture placed roughly by hand
+    reference_id: str | None = None         # a georeferenced library image; else the best one there
+
+
+def _unplaced(entry: dict) -> None:
+    if entry.get("bounds_wgs84"):
+        raise HTTPException(422, detail="This image is already georeferenced")
+
+
+@router.post("/{image_id}/georef/fit")
+async def georef_fit(image_id: str, body: GeorefFit, request: Request):
+    """Residuals, RMS and the corners' places for control points and a transformation."""
+    from app.engine import georef_fit as gf
+    from app.engine.georef_image import GeorefError
+
+    entry = _visible(find_entry_by_image_id(settings.UPLOAD_DIR, image_id), request)
+    try:
+        return gf.evaluate(body.points, body.transform, int(entry["width"]), int(entry["height"]))
+    except GeorefError as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@router.post("/{image_id}/georef/auto")
+async def georef_auto(image_id: str, body: GeorefAuto, request: Request):
+    """Control points from matching the picture with a georeferenced library image
+    that covers where it was roughly placed."""
+    from app.engine import georef_fit as gf
+    from app.engine.georef_image import GeorefError
+
+    entry = _visible(find_entry_by_image_id(settings.UPLOAD_DIR, image_id), request)
+    if len(body.corners) != 4:
+        raise HTTPException(422, detail="Place the picture roughly first (four corners)")
+    lons = [c[0] for c in body.corners]
+    lats = [c[1] for c in body.corners]
+    if body.reference_id:
+        ref = _visible(find_entry_by_image_id(settings.UPLOAD_DIR, body.reference_id), request)
+    else:
+        from app.core.auth import can_see_any
+
+        def overlap(e):
+            b = e.get("bounds_wgs84")
+            if not b or e.get("image_id") == image_id or not can_see_any(request, e.get("owners")):
+                return 0.0
+            w, s_, e_, n = (b["west"], b["south"], b["east"], b["north"]) if isinstance(b, dict) else b
+            ix = max(0.0, min(e_, max(lons)) - max(w, min(lons)))
+            iy = max(0.0, min(n, max(lats)) - max(s_, min(lats)))
+            return ix * iy
+        cands = sorted((e for e in list_library(settings.UPLOAD_DIR) if overlap(e) > 0), key=overlap, reverse=True)
+        if not cands:
+            raise HTTPException(422, detail="No georeferenced image in the library covers this place: add one (e.g. a basemap area) or place points by hand")
+        ref = cands[0]
+    try:
+        pts = await run_in_threadpool(gf.auto_points, Path(entry["path"]), Path(ref["path"]), body.corners)
+    except GeorefError as exc:
+        raise HTTPException(422, detail=str(exc))
+    return {"points": pts, "reference": {"image_id": ref["image_id"], "filename": ref.get("filename")}}
 
 
 @router.post("/{image_id}/georeference")
@@ -246,8 +312,20 @@ async def georeference(image_id: str, body: Georeference, request: Request, back
     new_id = str(uuid.uuid4())
     filename = safe_filename(Path(entry["filename"]).stem + "-placed.tif")
     dest = _library_path(new_id, filename)
+    pts, kind = body.points, body.transform
+    if body.corners and not pts:                          # placed by hand: the corners are the points
+        if len(body.corners) != 4:
+            raise HTTPException(422, detail="Give the four corners")
+        w, h = int(entry["width"]), int(entry["height"])
+        pts = [{"px": px, "lonlat": ll} for px, ll in zip([[0, 0], [w, 0], [w, h], [0, h]], body.corners)]
+        kind = "projective"
     try:
-        info = await run_in_threadpool(gi.georeference_raster, Path(entry["path"]), dest, body.bounds, body.points)
+        if kind:
+            _unplaced(entry)
+            from app.engine import georef_fit as gf
+            info = await run_in_threadpool(gf.warp, Path(entry["path"]), dest, pts, kind)
+        else:
+            info = await run_in_threadpool(gi.georeference_raster, Path(entry["path"]), dest, body.bounds, pts)
     except gi.GeorefError as exc:
         dest.unlink(missing_ok=True)
         raise HTTPException(422, detail=str(exc))

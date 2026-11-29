@@ -102,7 +102,7 @@ function PlaceOnMap({ imageId, size, aoi, onPlaced, onFocus }) {
   );
 }
 
-export default function RasterHealth({ health, optimizing = null, imageId = null, size = null, aoi = null, onPlaced = null }) {
+export default function RasterHealth({ health, optimizing = null, imageId = null, size = null, aoi = null, onPlaced = null, georefImage = null }) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
@@ -166,7 +166,12 @@ export default function RasterHealth({ health, optimizing = null, imageId = null
       </dl>
 
       {imageId && health.findings?.some((f) => f.code === "no_crs") && (
-        <PlaceOnMap imageId={imageId} size={size} aoi={aoi} onPlaced={(img) => { setPinned(false); onPlaced?.(img); }} onFocus={() => setPinned(true)} />
+        <>
+          <button type="button" className="quiet-button rh-georef" onClick={() => { setPinned(false); setHover(false); window.dispatchEvent(new CustomEvent("syntra:georef-open", { detail: georefImage })); }}>
+            Georeference
+          </button>
+          <PlaceOnMap imageId={imageId} size={size} aoi={aoi} onPlaced={(img) => { setPinned(false); onPlaced?.(img); }} onFocus={() => setPinned(true)} />
+        </>
       )}
       {optimizing?.failed && (
         <div className="raster-health-notes">
