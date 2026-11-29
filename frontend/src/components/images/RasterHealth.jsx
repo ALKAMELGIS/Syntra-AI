@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import InfoNote from "../ui/InfoNote.jsx";
 import { IconCheck } from "../ui/Icons.jsx";
+import { api } from "../../api/client.js";
 
 // The raster check as one small icon in the corner of the image box, coloured
 // by its result (ready / to review / error). Hovering or clicking it opens a
@@ -16,7 +17,47 @@ function fmtGsd(m) {
   return m < 1 ? `${(m * 100).toFixed(0)} cm` : `${m.toFixed(2)} m`;
 }
 
-export default function RasterHealth({ health, optimizing = null }) {
+function bboxOf(aoi) {
+  const pts = [];
+  const walk = (c) => (typeof c[0] === "number" ? pts.push(c) : c.forEach(walk));
+  walk(aoi?.geometry?.coordinates || aoi?.features?.[0]?.geometry?.coordinates || []);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+// An image with no CRS (a picture saved as .tif): its edges, from the drawn area
+// or typed, make a placed copy in the library.
+function PlaceOnMap({ imageId, aoi, onPlaced, onFocus }) {
+  const box = bboxOf(aoi);
+  const [edges, setEdges] = useState(() => (box ? box.map((v) => v.toFixed(6)) : ["", "", "", ""]));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const n = edges.map((v) => parseFloat(String(v).replace(",", ".")));
+  const ok = n.every(Number.isFinite) && n[0] < n[2] && n[1] < n[3];
+  async function go() {
+    setBusy(true); setErr(null);
+    try { onPlaced?.(await api.georeference(imageId, { bounds: n })); } catch (e) { setErr(e.detail?.message || e.detail || e.message); }
+    setBusy(false);
+  }
+  return (
+    <div className="rh-place" onFocus={onFocus}>
+      <div className="pic-edges">
+        {["West", "South", "East", "North"].map((l, i) => (
+          <input key={l} className="train-input mono" inputMode="decimal" placeholder={l} aria-label={l}
+                 value={edges[i]} onChange={(e) => setEdges(edges.map((v, k) => (k === i ? e.target.value : v)))} />
+        ))}
+      </div>
+      <div className="train-row">
+        {box && <button type="button" className="link-button" onClick={() => setEdges(box.map((v) => v.toFixed(6)))}>Drawn area</button>}
+        <button type="button" className="quiet-button" disabled={!ok || busy} onClick={go}>{busy ? "Placing…" : "Place on map"}</button>
+      </div>
+      {err && <p className="train-error">{err}</p>}
+    </div>
+  );
+}
+
+export default function RasterHealth({ health, optimizing = null, imageId = null, aoi = null, onPlaced = null }) {
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const ref = useRef(null);
@@ -71,6 +112,9 @@ export default function RasterHealth({ health, optimizing = null }) {
         )}
       </dl>
 
+      {imageId && health.findings?.some((f) => f.code === "no_crs") && (
+        <PlaceOnMap imageId={imageId} aoi={aoi} onPlaced={(img) => { setPinned(false); onPlaced?.(img); }} onFocus={() => setPinned(true)} />
+      )}
       {optimizing?.failed && (
         <div className="raster-health-notes">
           <InfoNote level="warning" title="Couldn't optimise for fast reading" detail={optimizing.error} />

@@ -81,3 +81,20 @@ def test_no_georeference_is_refused_and_nothing_is_kept(client):
     r = client.post("/api/images/picture", files={"file": ("a.png", picture(), "image/png")})
     assert r.status_code == 422 and "georeference" in r.json()["detail"]
     assert client.post("/api/images/picture", files={"file": ("a.gif", b"GIF89a", "image/gif")}).status_code == 400
+
+
+def test_a_tif_without_a_crs_is_placed_as_a_new_image(client, tmp_path):
+    from rasterio.transform import Affine
+    raw = tmp_path / "fu.tif"
+    with rasterio.open(raw, "w", driver="GTiff", width=120, height=80, count=3, dtype="uint8", transform=Affine.identity()) as f:
+        f.write(np.full((3, 80, 120), 90, np.uint8))
+    with open(raw, "rb") as fh:
+        info = client.post("/api/images", files={"file": ("fu.tif", fh, "image/tiff")}).json()
+    r = client.post(f"/api/images/{info['image_id']}/georeference", json={"bounds": [55.3, 25.1, 55.31, 25.11]})
+    assert r.status_code == 200, r.text
+    new = r.json()
+    assert new["image_id"] != info["image_id"] and new["filename"].endswith("-placed.tif")
+    with opened(client, new) as ds:
+        assert ds.crs.to_epsg() == 3857 and ds.width == 120
+    # already placed: refused
+    assert client.post(f"/api/images/{new['image_id']}/georeference", json={"bounds": [55.3, 25.1, 55.31, 25.11]}).status_code == 422

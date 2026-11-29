@@ -231,6 +231,32 @@ async def from_picture(request: Request, background_tasks: BackgroundTasks, file
     return _fresh(_claim(entry, request))
 
 
+class Georeference(BaseModel):
+    bounds: list[float] | None = None       # the image's edges [west, south, east, north]
+    points: list[dict] | None = None        # [{"px": [col, row], "lonlat": [lon, lat]}, ...]
+
+
+@router.post("/{image_id}/georeference")
+async def georeference(image_id: str, body: Georeference, request: Request, background_tasks: BackgroundTasks):
+    """A library image with no CRS (a picture saved as .tif) placed on the map: a new,
+    georeferenced copy is added to the library; the original stays as it was."""
+    from app.engine import georef_image as gi
+
+    entry = _visible(find_entry_by_image_id(settings.UPLOAD_DIR, image_id), request)
+    new_id = str(uuid.uuid4())
+    filename = safe_filename(Path(entry["filename"]).stem + "-placed.tif")
+    dest = _library_path(new_id, filename)
+    try:
+        info = await run_in_threadpool(gi.georeference_raster, Path(entry["path"]), dest, body.bounds, body.points)
+    except gi.GeorefError as exc:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(422, detail=str(exc))
+    new = await _register(dest, filename, new_id, background_tasks)
+    new.update(source=f"placed:{image_id}", georef=info)
+    _save_dict(dest, new)
+    return _fresh(_claim(new, request))
+
+
 def _claim(entry: dict, request: Request) -> dict:
     """Record who added the image: a user sees only their own images (the owner sees all)."""
     from app.core.auth import acting_user_id

@@ -68,10 +68,8 @@ def make_geotiff(picture: Path, out: Path, *, world: str | None = None, prj: str
                  aux_xml: str | None = None, crs: str | None = None, bounds: list[float] | None = None,
                  points: list[dict] | None = None) -> dict:
     """Write `picture` as a GeoTIFF at `out`. -> {width, height, crs, how, rms_m?}"""
-    import rasterio
     from PIL import Image
     from rasterio.crs import CRS
-    from rasterio.transform import from_bounds
 
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     try:
@@ -95,27 +93,63 @@ def make_geotiff(picture: Path, out: Path, *, world: str | None = None, prj: str
     elif aux_xml:
         transform, c = _from_aux(aux_xml)
         info.update(how="aux.xml")
-    elif points:
+    else:
+        transform, c, how = place(w, h, bounds, points)
+        info.update(how)
+    write_rgb(out, rgb, transform, c)
+    info["crs"] = c.to_string()
+    return info
+
+
+def place(w: int, h: int, bounds=None, points=None):
+    """Transform and CRS (EPSG:3857) for a w x h image from its edges or control points."""
+    from rasterio.crs import CRS
+    from rasterio.transform import from_bounds
+
+    if points:
         transform, rms = fit_control_points(points)
-        c = CRS.from_epsg(3857)
-        info.update(how="control points", rms_m=round(rms, 2))
-    elif bounds:
+        return transform, CRS.from_epsg(3857), {"how": "control points", "rms_m": round(rms, 2)}
+    if bounds:
         west, south, east, north = bounds
         if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
             raise GeorefError("Give the image's edges as west < east, south < north")
         x0, y0 = merc(west, south)
         x1, y1 = merc(east, north)
-        transform, c = from_bounds(x0, y0, x1, y1, w, h), CRS.from_epsg(3857)
-        info.update(how="edges")
-    else:
-        raise GeorefError("This picture has no georeference: give its edges or place control points")
+        return from_bounds(x0, y0, x1, y1, w, h), CRS.from_epsg(3857), {"how": "edges"}
+    raise GeorefError("This picture has no georeference: give its edges or place control points")
 
-    with rasterio.open(out, "w", driver="GTiff", width=w, height=h, count=3, dtype="uint8", crs=c,
+
+def write_rgb(out: Path, rgb: np.ndarray, transform, crs) -> None:
+    import rasterio
+
+    h, w = rgb.shape[:2]
+    with rasterio.open(out, "w", driver="GTiff", width=w, height=h, count=3, dtype="uint8", crs=crs,
                        transform=transform, compress="deflate", tiled=True, blockxsize=256, blockysize=256,
                        photometric="RGB") as dst:
         dst.write(rgb.transpose(2, 0, 1))
-    info["crs"] = c.to_string()
-    return info
+
+
+def georeference_raster(src: Path, out: Path, bounds=None, points=None) -> dict:
+    """A library raster without a CRS (a picture saved as .tif) placed by its edges or
+    control points, written as a new RGB GeoTIFF at `out`."""
+    import rasterio
+
+    with rasterio.open(src) as ds:
+        if ds.crs is not None and not ds.transform.is_identity:
+            raise GeorefError("This image is already georeferenced")
+        n = min(ds.count, 3)
+        arr = ds.read(list(range(1, n + 1)))
+        dtype = ds.dtypes[0]
+    if n < 3:
+        arr = np.repeat(arr[:1], 3, axis=0)
+    if dtype != "uint8":
+        lo, hi = np.percentile(arr, (1, 99))
+        arr = np.clip((arr - lo) * 255.0 / max(hi - lo, 1e-9), 0, 255)
+    rgb = arr.astype(np.uint8).transpose(1, 2, 0)
+    h, w = rgb.shape[:2]
+    transform, c, how = place(w, h, bounds, points)
+    write_rgb(out, rgb, transform, c)
+    return {"width": w, "height": h, "crs": c.to_string(), **how}
 
 
 def _from_aux(text: str):

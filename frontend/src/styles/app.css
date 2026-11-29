@@ -2626,3 +2626,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 /* Label > Image > Picture: the picture's edges in lon/lat */
 .pic-edges { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .pic-edges .link-button { grid-column: span 2; justify-self: start; }
+.rh-place { display: grid; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--panel-border); }
