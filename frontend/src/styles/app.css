@@ -2669,3 +2669,5 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .leaflet-container.georef-scale { cursor: nwse-resize; }
 .leaflet-container.georef-rotate { cursor: alias; }
 .rh-georef { margin: 8px 12px 0; }
+.basemap-draw { display: inline-flex; align-items: center; gap: 8px; justify-self: start; }
+.basemap-draw svg { font-size: var(--fs-16); }

@@ -4,6 +4,7 @@
 // tiles are offered; Google and Esri imagery are listed with the reason.
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client.js";
+import { IconRectangle } from "../ui/Icons.jsx";
 
 const BLOCKED = [
   ["google", "Google satellite", "Google's terms don't allow saving its tiles or training on them"],
@@ -77,7 +78,10 @@ export default function BasemapSource({ aoi, onImage }) {
           {Array.from({ length: maxZoom - 13 }, (_, i) => 14 + i).map((v) => <option key={v} value={v}>{v}</option>)}
         </select>
       </label>
-      {!box ? <p className="train-dim">No area · Edit &gt; Rectangle area</p> : (
+      <button type="button" className="quiet-button basemap-draw" onClick={() => window.dispatchEvent(new CustomEvent("syntra:draw", { detail: "rect" }))}>
+        <IconRectangle /> {box ? "Draw another area" : "Draw area on the map"}
+      </button>
+      {!box ? null : (
         <p className="train-dim mono">{est.w} × {est.h} px · {est.gsd < 1 ? `${Math.round(est.gsd * 100)} cm` : `${est.gsd.toFixed(1)} m`} a pixel · {est.tiles} tiles</p>
       )}
       {tooMany && <p className="train-error">Too large: zoom out or draw a smaller area (up to {srcs.max_tiles} tiles)</p>}

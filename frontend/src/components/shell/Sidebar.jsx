@@ -1,3 +1,4 @@
+import BasemapSource from "../training/BasemapSource.jsx";
 import RasterHealth from "../images/RasterHealth.jsx";
 import ModelList from "../detection/ModelList.jsx";
 import LocalBrowser from "../images/LocalBrowser.jsx";
@@ -175,14 +176,22 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         <button className={`source-mode-tab ${mode === "batch" ? "active" : ""}`} onClick={() => setMode("batch")}>
           Batch
         </button>
+        <button className={`source-mode-tab ${mode === "basemap" ? "active" : ""}`} onClick={() => setMode("basemap")}
+                title="Draw an area on the map and take it from an imagery service">
+          Basemap
+        </button>
       </div>
+
+      {mode === "basemap" && (
+        <BasemapSource aoi={aoi} onImage={(img) => { onImageUploaded(img); setMode("single"); }} />
+      )}
 
       {mode === "local" && (
         <>
           <LocalBrowser onImported={(entry) => { onImageUploaded(entry); setMode("single"); }} />
         </>
       )}
-      {mode === "local" ? null : mode === "single" ? (
+      {mode === "local" || mode === "basemap" ? null : mode === "single" ? (
         <>
           <div className="dropzone-wrap">
           {image?.health && !uploading && <RasterHealth health={image.health} optimizing={optimizing} imageId={image.image_id} size={[image.width, image.height]} aoi={aoi} onPlaced={onImageUploaded} georefImage={image} />}
