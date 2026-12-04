@@ -138,7 +138,7 @@ class FromBasemap(BaseModel):
     source: str = "usgs"                  # a key of basemap_capture.SOURCES, or "custom"
     url: str | None = None                # custom: an XYZ template with {z} {x} {y}
     bbox: list[float]                     # [west, south, east, north]
-    zoom: int
+    zoom: int | None = None               # none: the finest the service has that fits (auto)
     name: str | None = None
 
 
@@ -146,7 +146,7 @@ class FromBasemap(BaseModel):
 def basemap_sources():
     from app.engine.basemap_capture import MAX_TILES, SOURCES
     return {"sources": [{"id": k, **{x: v[x] for x in ("label", "max_zoom", "licence")}} for k, v in SOURCES.items()],
-            "max_tiles": MAX_TILES}
+            "max_tiles": MAX_TILES, "default": next(iter(SOURCES))}
 
 
 @router.post("/from-basemap")
@@ -160,23 +160,27 @@ async def from_basemap(body: FromBasemap, request: Request, background_tasks: Ba
         raise HTTPException(422, detail="Give the area as [west, south, east, north]")
     try:
         if body.source == "custom":
-            template = await run_in_threadpool(bc.check_url, body.url or "")
+            template, max_zoom = await run_in_threadpool(bc.check_url, body.url or ""), 21
         elif body.source in bc.SOURCES:
-            template = bc.SOURCES[body.source]["url"]
-            if body.zoom > bc.SOURCES[body.source]["max_zoom"]:
-                raise bc.CaptureError(f"This source goes to zoom {bc.SOURCES[body.source]['max_zoom']}")
+            src = bc.SOURCES[body.source]
+            template = await run_in_threadpool(bc.check_url, src["url"]) if body.source == "org" else src["url"]
+            max_zoom = src["max_zoom"]
+            if body.zoom and body.zoom > max_zoom:
+                raise bc.CaptureError(f"This source goes to zoom {max_zoom}")
         else:
             raise bc.CaptureError("Unknown source")
-        bc.plan(tuple(body.bbox), body.zoom)
+        if body.zoom:
+            bc.plan(tuple(body.bbox), body.zoom)
     except bc.CaptureError as exc:
         raise HTTPException(422, detail=str(exc))
     settings.ensure_dirs()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
-    filename = safe_filename(f"{(body.name or ('basemap-' + body.source)).strip()}-z{body.zoom}-{stamp}.tif")
+    filename = safe_filename(f"{(body.name or ('basemap-' + body.source)).strip()}-z{body.zoom or 'auto'}-{stamp}.tif")
     image_id = str(uuid.uuid4())
     dest = _library_path(image_id, filename)
     try:
-        info = await run_in_threadpool(bc.capture, template, body.bbox, body.zoom, dest)
+        info = await (run_in_threadpool(bc.capture, template, body.bbox, body.zoom, dest) if body.zoom
+                      else run_in_threadpool(bc.capture_auto, template, body.bbox, max_zoom, dest))
     except bc.CaptureError as exc:
         dest.unlink(missing_ok=True)
         raise HTTPException(422, detail=str(exc))

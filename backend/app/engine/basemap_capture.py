@@ -23,7 +23,10 @@ from urllib.parse import urlsplit
 import numpy as np
 
 TILE = 256
-MAX_TILES = 400                       # 20 x 20 tiles: 5120 px a side at most
+import os
+
+MAX_TILES = int(os.getenv("SYNTRA_BASEMAP_MAX_TILES", "1600"))   # 40 x 40 tiles: 10240 px a side at most
+FETCHERS = 16                         # tiles fetched at once
 R = 6378137.0                         # Web Mercator sphere
 
 SOURCES = {
@@ -34,6 +37,14 @@ SOURCES = {
         "licence": "Public domain (U.S. Geological Survey)",
     },
 }
+
+# the organisation's own imagery service, set on the engine (backend/.env):
+#   SYNTRA_IMAGERY_URL=https://…/MapServer   SYNTRA_IMAGERY_NAME=…   SYNTRA_IMAGERY_MAX_ZOOM=20
+if os.getenv("SYNTRA_IMAGERY_URL", "").strip():
+    SOURCES = {"org": {"label": os.getenv("SYNTRA_IMAGERY_NAME", "").strip() or "Your imagery service",
+                       "url": os.getenv("SYNTRA_IMAGERY_URL").strip(),       # made a tile URL in sources_url()
+                       "max_zoom": int(os.getenv("SYNTRA_IMAGERY_MAX_ZOOM", "20")),
+                       "licence": "Your organisation's service"}, **SOURCES}
 
 # hosts whose terms forbid keeping their tiles or training on them
 BLOCKED = ("google.", "googleapis.com", "gstatic.com", "ggpht.com", "arcgisonline.com", "arcgis.com",
@@ -128,17 +139,22 @@ def capture(template: str, bbox, zoom: int, out: Path, fetch=_fetch_http) -> dic
         raise CaptureError(f"That's {p['tiles']} tiles: zoom out or draw a smaller area (up to {MAX_TILES})")
     (tx0, tx1), (ty0, ty1) = p["tx"], p["ty"]
     mosaic = np.zeros(((ty1 - ty0 + 1) * TILE, (tx1 - tx0 + 1) * TILE, 3), np.uint8)
-    missing = 0
-    for ty in range(ty0, ty1 + 1):
-        for tx in range(tx0, tx1 + 1):
-            try:
-                img = Image.open(io.BytesIO(fetch(_url(template, zoom, tx, ty)))).convert("RGB")
-            except Exception:  # noqa: BLE001 - a missing tile stays black and is counted
-                missing += 1
-                continue
-            if img.size != (TILE, TILE):
-                img = img.resize((TILE, TILE))
-            mosaic[(ty - ty0) * TILE:(ty - ty0 + 1) * TILE, (tx - tx0) * TILE:(tx - tx0 + 1) * TILE] = np.asarray(img)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(t):
+        tx, ty = t
+        try:
+            img = Image.open(io.BytesIO(fetch(_url(template, zoom, tx, ty)))).convert("RGB")
+        except Exception:  # noqa: BLE001 - a missing tile stays black and is counted
+            return 1
+        if img.size != (TILE, TILE):
+            img = img.resize((TILE, TILE))
+        mosaic[(ty - ty0) * TILE:(ty - ty0 + 1) * TILE, (tx - tx0) * TILE:(tx - tx0 + 1) * TILE] = np.asarray(img)
+        return 0
+
+    cells = [(tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
+    with ThreadPoolExecutor(max_workers=min(FETCHERS, len(cells))) as pool:
+        missing = sum(pool.map(one, cells))
     if missing == p["tiles"]:
         raise CaptureError("The service sent no tiles for this area and zoom")
     x0, y0, x1, y1 = p["px"]
@@ -154,3 +170,29 @@ def capture(template: str, bbox, zoom: int, out: Path, fetch=_fetch_http) -> dic
                        tiled=True, blockxsize=256, blockysize=256, photometric="RGB") as dst:
         dst.write(crop.transpose(2, 0, 1))
     return {"width": w, "height": h, "tiles": p["tiles"], "missing": missing, "gsd_m": round(p["gsd_m"], 3)}
+
+
+def best_zoom(bbox, max_zoom: int) -> int:
+    """The finest zoom (up to max_zoom) whose tiles fit MAX_TILES."""
+    for z in range(int(max_zoom), 0, -1):
+        if plan(tuple(bbox), z)["tiles"] <= MAX_TILES:
+            return z
+    return 1
+
+
+def capture_auto(template: str, bbox, max_zoom: int, out: Path, fetch=_fetch_http, tries: int = 4) -> dict:
+    """capture() at the finest zoom that fits; when the service has nothing at that
+    zoom (its cache stops lower), one level coarser, a few times."""
+    z = best_zoom(bbox, max_zoom)
+    last = None
+    for _ in range(tries):
+        try:
+            info = capture(template, bbox, z, out, fetch)
+            info["zoom"] = z
+            return info
+        except CaptureError as exc:
+            last = exc
+            if "no tiles" not in str(exc) or z <= 1:
+                raise
+            z -= 1
+    raise CaptureError("The imagery service sent nothing for this area") from last

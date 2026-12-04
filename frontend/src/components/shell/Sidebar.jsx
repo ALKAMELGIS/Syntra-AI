@@ -1,4 +1,4 @@
-import BasemapSource from "../training/BasemapSource.jsx";
+import BasemapDetect from "./BasemapDetect.jsx";
 import RasterHealth from "../images/RasterHealth.jsx";
 import ModelList from "../detection/ModelList.jsx";
 import LocalBrowser from "../images/LocalBrowser.jsx";
@@ -57,16 +57,6 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
   const fileInput = useRef(null);
   const batchInput = useRef(null);
   const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
-  // Basemap: draw an area and the chosen model (a date palm one first) runs on it
-  const runnable = (models || []).filter((m) => m.status === "ready" || m.status === "validation");
-  const [drawDetect, setDrawDetect] = useState(() => { try { return localStorage.getItem("syntra_draw_detect") !== "0"; } catch { return true; } });
-  const [drawModel, setDrawModel] = useState(null);
-  useEffect(() => { try { localStorage.setItem("syntra_draw_detect", drawDetect ? "1" : "0"); } catch { /* private mode */ } }, [drawDetect]);
-  useEffect(() => {
-    if (drawModel && runnable.some((m) => m.model_id === drawModel)) return;
-    const palm = runnable.find((m) => /palm/i.test(`${m.model_id} ${m.name}`));
-    setDrawModel((palm || runnable[0])?.model_id || null);
-  }, [models]);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragOver, setDragOver] = useState(false);
@@ -192,22 +182,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </button>
       </div>
 
-      {mode === "basemap" && (
-        <div className="basemap-detect">
-          <label className="basemap-auto">
-            <input type="checkbox" checked={drawDetect} onChange={(e) => setDrawDetect(e.target.checked)} /> Detect on draw
-          </label>
-          <select className="train-select" value={drawModel || ""} onChange={(e) => setDrawModel(e.target.value)} aria-label="Model" disabled={!drawDetect}>
-            {!runnable.length && <option value="">No model ready</option>}
-            {runnable.map((m) => <option key={m.model_id} value={m.model_id}>{m.name}</option>)}
-          </select>
-          {drawDetect && !runnable.some((m) => /palm/i.test(`${m.model_id} ${m.name}`)) && (
-            <p className="train-dim basemap-note">Date palms: Install below, or train one from the library</p>
-          )}
-          <BasemapSource aoi={aoi} auto={drawDetect && Boolean(drawModel)}
-                         onImage={(img) => { onImageUploaded(img); if (drawDetect && drawModel) onRun([img], [drawModel]); }} />
-        </div>
-      )}
+      {mode === "basemap" && <BasemapDetect aoi={aoi} models={models} onImage={onImageUploaded} onRun={onRun} />}
 
       {mode === "local" && (
         <>

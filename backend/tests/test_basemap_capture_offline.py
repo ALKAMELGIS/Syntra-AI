@@ -93,3 +93,25 @@ def test_an_arcgis_mapserver_address_becomes_its_tile_url():
     assert arcgis_template(base + "/tile") == want
     assert arcgis_template(want) == want
     assert arcgis_template("https://tiles.example.com/a.png") == "https://tiles.example.com/a.png"
+
+
+def test_auto_zoom_takes_the_finest_that_fits_and_steps_down_when_the_service_has_none(tmp_path):
+    import io
+
+    from PIL import Image
+
+    from app.engine import basemap_capture as bc
+
+    box = (54.57, 24.42, 54.575, 24.425)                       # about 500 m
+    z = bc.best_zoom(box, 22)
+    assert bc.plan(box, z)["tiles"] <= bc.MAX_TILES and (z == 22 or bc.plan(box, z + 1)["tiles"] > bc.MAX_TILES)
+    tile = io.BytesIO()
+    Image.new("RGB", (256, 256), (40, 120, 40)).save(tile, "PNG")
+
+    def fetch(url):                                             # this service's cache stops at zoom 18
+        z = int(url.split("/")[-3])
+        if z > 18:
+            raise OSError("404")
+        return tile.getvalue()
+    info = bc.capture_auto("https://t.example/{z}/{y}/{x}", box, 20, tmp_path / "a.tif", fetch)
+    assert info["zoom"] == 18 and info["missing"] == 0
