@@ -117,7 +117,14 @@ def plan(bbox: tuple[float, float, float, float], zoom: int) -> dict:
 
 
 def _url(template: str, z: int, x: int, y: int) -> str:
-    return template.replace("{z}", str(z)).replace("{x}", str(x)).replace("{-y}", str(2 ** z - 1 - y)).replace("{y}", str(y))
+    u = template.replace("{z}", str(z)).replace("{x}", str(x)).replace("{-y}", str(2 ** z - 1 - y)).replace("{y}", str(y))
+    # an ArcGIS service that needs a sign-in: its token (from the IT team), kept on the engine
+    token = os.getenv("SYNTRA_IMAGERY_TOKEN", "").strip()
+    if token and os.getenv("SYNTRA_IMAGERY_URL", "").strip():
+        host = urlsplit(os.getenv("SYNTRA_IMAGERY_URL")).hostname
+        if host and urlsplit(u).hostname == host and "token=" not in u:
+            u += ("&" if "?" in u else "?") + "token=" + token
+    return u
 
 
 def _fetch_http(url: str) -> bytes:

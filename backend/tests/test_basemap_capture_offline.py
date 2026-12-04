@@ -128,3 +128,11 @@ def test_a_service_that_does_not_answer_fails_fast_with_a_clear_reason(tmp_path)
     with pytest.raises(bc.CaptureError, match="didn't answer"):
         bc.capture_auto("https://sdi.example/{z}/{y}/{x}", (54.57, 24.42, 54.575, 24.425), 20, tmp_path / "a.tif", fetch)
     assert len(calls) <= 4                                      # the probe tiles only, not the whole area
+
+
+def test_the_service_token_goes_only_to_its_own_host(monkeypatch):
+    from app.engine import basemap_capture as bc
+    monkeypatch.setenv("SYNTRA_IMAGERY_URL", "https://sdi.example.ae/rest/services/Sat/X/MapServer")
+    monkeypatch.setenv("SYNTRA_IMAGERY_TOKEN", "abc")
+    assert bc._url("https://sdi.example.ae/rest/services/Sat/X/MapServer/tile/{z}/{y}/{x}", 3, 1, 2).endswith("/tile/3/2/1?token=abc")
+    assert "token" not in bc._url("https://other.example.com/{z}/{x}/{y}.png", 3, 1, 2)
