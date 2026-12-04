@@ -2674,3 +2674,6 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 /* Library > Import samples: a .zip, and one class renamed on the way */
 .lib-import { display: grid; grid-template-columns: auto 1fr auto 1fr auto; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--panel-border); }
 .lib-import .train-input { min-width: 0; }
+.basemap-detect { display: grid; gap: 8px; }
+.basemap-auto { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); }
+.basemap-note { margin: 0; font-size: var(--fs-12); }

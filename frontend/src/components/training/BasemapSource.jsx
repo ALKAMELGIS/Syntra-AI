@@ -32,13 +32,13 @@ function estimate(b, z) {
   return { tiles, gsd, w: Math.round((x1 - x0) * 256), h: Math.round((y1 - y0) * 256) };
 }
 
-export default function BasemapSource({ aoi, onImage }) {
+export default function BasemapSource({ aoi, onImage, auto = false }) {
   const [srcs, setSrcs] = useState(null);
   const [source, setSource] = useState(() => { try { return localStorage.getItem("syntra_basemap_url") ? "custom" : "usgs"; } catch { return "usgs"; } });
   // the last service used is kept in this browser
   const [url, setUrlState] = useState(() => { try { return localStorage.getItem("syntra_basemap_url") || ""; } catch { return ""; } });
   const setUrl = (v) => { setUrlState(v); try { localStorage.setItem("syntra_basemap_url", v); } catch { /* private mode */ } };
-  const [zoom, setZoom] = useState(16);
+  const [zoom, setZoom] = useState(19);       // about 25 cm a pixel in the UAE: what tree and palm models need
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   useEffect(() => { api.basemapSources().then(setSrcs).catch((e) => setErr(e.message)); }, []);
@@ -49,6 +49,16 @@ export default function BasemapSource({ aoi, onImage }) {
   const z = Math.min(zoom, maxZoom);
   const est = box ? estimate(box, z) : null;
   const tooMany = est && srcs && est.tiles > srcs.max_tiles;
+
+  // auto: a newly drawn area is taken at once (Source image > Basemap > Detect on draw)
+  const ready = box && !busy && !tooMany && srcs && !(source === "custom" && !url.trim());
+  const lastBox = React.useRef(null);
+  useEffect(() => {
+    const key = box && box.join(",");
+    if (!auto || !ready || !key || key === lastBox.current) return;
+    lastBox.current = key;
+    make();
+  }, [auto, ready, box]);
 
   async function make() {
     setBusy(true); setErr(null);
