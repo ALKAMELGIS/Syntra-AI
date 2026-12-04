@@ -1,5 +1,6 @@
 import { formatDuration } from "../../api/client.js";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { api } from "../../api/client.js";
 import ReviewList from "./ReviewList.jsx";
 import { IconClose } from "../ui/Icons.jsx";
 
@@ -20,7 +21,54 @@ function stripUuid(name) {
   return (name || "").replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_/, "");
 }
 
+// A finished run of countable objects (palms, trees, cars): how many, how many a
+// hectare, their usual size, and how many the model wasn't sure of (score under
+// UNSURE), the ones Review shows first.
+const UNSURE = 0.5;
+const statsCache = new Map();
+
+function featureSize(f) {
+  const p = f.properties || {};
+  if (p.length_m != null && p.width_m != null) return (p.length_m + p.width_m) / 2;
+  let a = p.area_m2;
+  if (a == null && f.geometry?.type === "Polygon") {
+    const ring = f.geometry.coordinates[0];
+    const lat0 = (ring.reduce((s, c) => s + c[1], 0) / ring.length) * (Math.PI / 180);
+    const kx = 111320 * Math.cos(lat0), ky = 110574;
+    let s = 0;
+    for (let i = 0; i < ring.length - 1; i++) s += ring[i][0] * kx * ring[i + 1][1] * ky - ring[i + 1][0] * kx * ring[i][1] * ky;
+    a = Math.abs(s / 2);
+  }
+  return a ? 2 * Math.sqrt(a / Math.PI) : null;        // the diameter of a circle that big
+}
+
+function useRunStats(job) {
+  const ok = job.status === "completed" && !job.result?.summary && job.result?.final_detection_count > 0;
+  const key = `${job.job_id}|${job.model_id}`;
+  const [stats, setStats] = useState(() => statsCache.get(key) || null);
+  useEffect(() => {
+    if (!ok || statsCache.has(key)) return undefined;
+    let live = true;
+    api.getGeojson(job.job_id, job.model_id).then((fc) => {
+      const fs = fc.features || [];
+      const sizes = fs.map(featureSize).filter((v) => v != null && Number.isFinite(v)).sort((a, b) => a - b);
+      const score = (f) => f.properties?.confidence ?? f.properties?.score;
+      const st = {
+        n: fs.length,
+        perHa: job.area_km2 ? fs.length / (job.area_km2 * 100) : null,
+        size: sizes.length ? sizes[Math.floor(sizes.length / 2)] : null,
+        unsure: fs.filter((f) => score(f) != null && score(f) < UNSURE).length,
+      };
+      statsCache.set(key, st);
+      if (live) setStats(st);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [ok, key]);
+  return ok ? stats : null;
+}
+
 function JobRow({ entry, color, shown, onReview }) {
+  const stats = useRunStats(entry.job);
   const { job, modelMeta, imageName } = entry;
   const running = !TERMINAL.has(job.status);
   const pct = running ? progressPct(job) : null;
@@ -59,9 +107,17 @@ function JobRow({ entry, color, shown, onReview }) {
         {f1 != null && job.status === "completed" && <span className="analysis-meta mono" title="F1 on your accuracy areas">F1 {f1.toFixed(2)}</span>}
         {unvalidated && <span className="model-unchecked" title="Not yet checked on your imagery" aria-label="Not yet checked on your imagery" />}
         {onReview && job.status === "completed" && !job.result?.summary && job.result?.final_detection_count > 0 && (
-          <button type="button" className="link-button analysis-review" onClick={onReview}>Review</button>
+          <button type="button" className="link-button analysis-review" onClick={onReview}>{stats?.unsure ? `Review ${stats.unsure}` : "Review"}</button>
         )}
       </div>
+      {stats && (
+        <div className="run-stats">
+          <div><span>Count</span><b className="mono">{stats.n.toLocaleString("en-US")}</b></div>
+          <div><span>Per hectare</span><b className="mono">{stats.perHa == null ? "–" : stats.perHa < 10 ? stats.perHa.toFixed(1) : Math.round(stats.perHa)}</b></div>
+          <div><span>Size</span><b className="mono">{stats.size == null ? "–" : `${stats.size.toFixed(1)} m`}</b></div>
+          <div><span>Unsure</span><b className={`mono ${stats.unsure ? "run-unsure" : ""}`}>{stats.unsure}</b></div>
+        </div>
+      )}
       {running && (
         <div className="progress-bar analysis-progress">
           <div

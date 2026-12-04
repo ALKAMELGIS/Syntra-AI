@@ -2687,3 +2687,9 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .bm-note { margin: 0; font-size: var(--fs-12); color: var(--text-muted); }
 .bm-file { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-size: var(--fs-12); }
 .bm-file svg { font-size: var(--fs-14); }
+/* Analysis: a finished run's counts (palms, trees, cars) */
+.run-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.run-stats > div { display: grid; gap: 2px; padding: 6px 8px; background: var(--hover-bg); border-radius: var(--radius-control); }
+.run-stats span { font-size: var(--fs-11); color: var(--text-muted); }
+.run-stats b { font-weight: 500; font-size: var(--fs-14); }
+.run-stats .run-unsure { color: var(--warn, #e0a33a); }
