@@ -25,7 +25,6 @@ function km2(b) {
 export default function BasemapDetect({ aoi, models, onImage, onRun }) {
   const [srcs, setSrcs] = useState(null);
   const [url, setUrlState] = useState(() => { try { return localStorage.getItem(URL_KEY) || ""; } catch { return ""; } });
-  const [editUrl, setEditUrl] = useState(false);
   const [model, setModel] = useState(null);
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
@@ -41,8 +40,8 @@ export default function BasemapDetect({ aoi, models, onImage, onRun }) {
 
   const box = useMemo(() => bboxOf(aoi), [aoi]);
   const org = srcs?.sources.find((s) => s.id === "org");
-  const useUrl = !org || editUrl;
-  const ready = box && model && (org && !editUrl ? true : url.trim());
+  const useUrl = srcs && !org;             // no organisation imagery on the engine: paste a service once
+  const ready = box && model && srcs && (org ? true : url.trim());
 
   async function run() {
     setErr(null); setBusy("Getting the imagery…");
@@ -69,16 +68,12 @@ export default function BasemapDetect({ aoi, models, onImage, onRun }) {
           {runnable.map((m) => <option key={m.model_id} value={m.model_id}>{m.name}</option>)}
         </select>
       </label>
-      <div className="bm-field"><span>Imagery</span>
-        {useUrl ? (
+      {useUrl && (
+        <label className="bm-field"><span>Imagery</span>
           <input className="train-input mono" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false}
                  placeholder="https://…/MapServer" aria-label="Imagery service" />
-        ) : (
-          <span className="bm-src">{org.label}
-            <button type="button" className="link-button" onClick={() => setEditUrl(true)}>Change</button>
-          </span>
-        )}
-      </div>
+        </label>
+      )}
       {!runnable.some((m) => /palm/i.test(`${m.model_id} ${m.name}`)) && <p className="bm-note">Date palms: Install it in the list below</p>}
       <button type="button" className="run-button" disabled={!ready || Boolean(busy)} onClick={run}>
         {busy || <><IconPlay /> Run</>}

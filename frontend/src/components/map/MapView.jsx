@@ -17,7 +17,7 @@ import RemoteSensingPanel from "../remote-sensing/RemoteSensingPanel.jsx";
 import LayersPanel from "./LayersPanel.jsx";
 import AttributeTable from "./AttributeTable.jsx";
 import { featuresBounds, fieldsOf, fmtValue } from "./layerUtils.js";
-import { BASEMAPS } from "./basemaps.js";
+import { BASEMAPS, BASEMAP_ORDER } from "./basemaps.js";
 import MapToolbar from "./MapToolbar.jsx";
 
 const STYLE_KEY = "syntra_layer_styles";
@@ -33,6 +33,21 @@ export default function MapView({
   analysisOpen, onToggleAnalysis, analysisCount, analysisRunning, analysisPanel, focusFeature = null,
 }) {
   const [basemap, setBasemap] = usePref("basemap");
+  // the organisation's imagery (SYNTRA_IMAGERY_URL on the engine) becomes the first
+  // basemap and, once, the one shown: detection in Source image > Basemap uses it
+  const [, setOrgReady] = useState(false);
+  useEffect(() => {
+    api.basemapSources().then((r) => {
+      const org = r?.sources?.find((x) => x.id === "org" && x.tiles);
+      if (!org) return;
+      BASEMAPS.org = { label: org.label, url: org.tiles, attribution: org.label, maxNativeZoom: org.max_zoom || 20 };
+      if (!BASEMAP_ORDER.includes("org")) BASEMAP_ORDER.unshift("org");
+      setOrgReady(true);
+      try {
+        if (!localStorage.getItem("syntra_org_basemap_set")) { localStorage.setItem("syntra_org_basemap_set", "1"); setBasemap("org"); }
+      } catch { /* private mode */ }
+    }).catch(() => {});
+  }, []);
   // the panel beside the toolbar is App's `panel`: opening one closes the others
   const usePanel = (name) => [panel === name, (v) => {
     const cur = panel === name;

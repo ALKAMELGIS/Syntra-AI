@@ -145,8 +145,15 @@ class FromBasemap(BaseModel):
 @router.get("/basemap-sources")
 def basemap_sources():
     from app.engine.basemap_capture import MAX_TILES, SOURCES
-    return {"sources": [{"id": k, **{x: v[x] for x in ("label", "max_zoom", "licence")}} for k, v in SOURCES.items()],
-            "max_tiles": MAX_TILES, "default": next(iter(SOURCES))}
+    from app.engine.basemap_capture import arcgis_template
+
+    out = []
+    for k, v in SOURCES.items():
+        row = {"id": k, **{x: v[x] for x in ("label", "max_zoom", "licence")}}
+        if k == "org":                                    # also the map's own basemap, so what you see is what runs
+            row["tiles"] = arcgis_template(v["url"])
+        out.append(row)
+    return {"sources": out, "max_tiles": MAX_TILES, "default": next(iter(SOURCES))}
 
 
 @router.post("/from-basemap")
