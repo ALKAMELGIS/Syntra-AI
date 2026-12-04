@@ -321,3 +321,16 @@ floors; model weights never go in git.
   state in one object patched with `onGeo`-style updates, and never keep a
   function on a ref object that is replaced every render.
 
+## 7. Samples from elsewhere
+
+- Labelled data made outside Syntra (LabelImg VOC, YOLO, COCO, Roboflow
+  exports, a GitHub repo of tiles) enters through `POST /api/library/import`
+  as a .zip; it becomes `datasets/<class>/vNNN/` like a built version, so
+  Train and the library need nothing special. Add a new format as a
+  `read_<format>()` in `app/training/dataset_import.py` returning
+  `{stem: [(name, x0, y0, x1, y1)]}` plus a case in `detect_format()`.
+- Unzip only through `_safe_extract` (zip slip, size cap). Keep pictures
+  without boxes as negatives. Record the source and format in the manifest.
+- Never fold samples whose licence doesn't allow training (Google or Esri
+  imagery) into the library.
+

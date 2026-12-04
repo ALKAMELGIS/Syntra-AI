@@ -4,6 +4,7 @@ models exist, which model is approved.
     GET  /api/library                         every class with samples, areas, datasets, models
     POST /api/library/{cls}/build             a new dataset version from every image labelled with it
     POST /api/library/{group}/approve         {"version": "v003"} or {"version": null}
+    POST /api/library/import                  a .zip of labelled pictures (VOC, YOLO, COCO) -> a dataset version
 
 Everything here is read from the folders (app.core.layout): what the panel
 shows is what is on disk.
@@ -16,7 +17,7 @@ import math
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 
 from app.core import layout
@@ -376,3 +377,93 @@ def push_model_version(group: str, body: ModelPushRequest, background_tasks: Bac
     job_id = get_store().create(MODEL_PUSH_KIND, progress=0.0, group=group, version=body.version, repo=repo, public=body.public)
     background_tasks.add_task(_run_model_push, job_id, group, body.version, repo, token, body.public, body.include_data)
     return {"job_id": job_id, "status": "queued", "repo": repo}
+
+
+# ---- labelled samples made elsewhere (Pascal VOC, YOLO, COCO) ------------------------
+
+def _safe_extract(zip_path: Path, dest: Path, max_bytes: int = 20 * 1024 ** 3) -> None:
+    """Unzip without letting a name climb out of dest (zip slip) or a bomb fill the disk."""
+    import zipfile
+
+    root = dest.resolve()
+    with zipfile.ZipFile(zip_path) as z:
+        if sum(i.file_size for i in z.infolist()) > max_bytes:
+            raise HTTPException(status_code=413, detail="The zip unpacks to more than 20 GB")
+        for i in z.infolist():
+            target = (dest / i.filename).resolve()
+            if not str(target).startswith(str(root)):
+                raise HTTPException(status_code=400, detail=f"Unsafe name in the zip: {i.filename}")
+        z.extractall(dest)
+
+
+def _run_import(job_id: str, work: Path, rename: dict, val_split: float) -> None:
+    from app.training.dataset_import import ImportError_, detect_format, import_dataset, read_coco, read_voc, read_yolo, _pictures
+
+    jobs = get_store()
+    jobs.update(job_id, status="processing", message="Reading the labels")
+    out = None
+    try:
+        pics = _pictures(work)
+        fmt = detect_format(work)
+        boxes = {"voc": read_voc, "yolo": read_yolo, "coco": read_coco}[fmt](work, pics)
+        lower = {k.lower(): v for k, v in rename.items()}
+        names = sorted({lower.get(b[0].strip().lower(), b[0].strip()) for bl in boxes.values() for b in bl})
+        if not names:
+            raise ImportError_("The labels have no boxes")
+        group = layout.group_slug(names)
+        version, out = layout.next_version(layout.datasets_dir() / group)
+        jobs.update(job_id, dataset_group=group, dataset_version=version, out_dir=str(out), class_names=names)
+        manifest = import_dataset(work, out, rename, val_split,
+                                  progress=lambda p: jobs.update(job_id, progress=p, message="Copying the pictures"))
+        for n in names:                                     # the class shows in the library
+            d = layout.class_dir(n)
+            (d / "labels").mkdir(parents=True, exist_ok=True)
+            if not (d / "class.json").exists():
+                from app.engine.shapes import shape_for_class
+                layout.write_json(d / "class.json", {"name": n, "shape": shape_for_class(n), "target": 1500})
+        jobs.update(job_id, status="completed", progress=100.0, data_yaml=str(out / "data.yaml"), info=manifest, task="detect")
+    except (ImportError_, OSError, ValueError) as exc:
+        if out is not None:
+            shutil.rmtree(out, ignore_errors=True)
+        jobs.update(job_id, status="error", error=str(exc))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+@router.post("/import", dependencies=[Depends(_owner)])
+async def import_samples(background_tasks: BackgroundTasks, file: UploadFile,
+                         rename: str | None = Form(None), val_split: float = Form(0.2)):
+    """A .zip of labelled pictures (Pascal VOC, YOLO or COCO) as a new dataset version
+    of its classes. rename: JSON {"palmtree": "date_palm"}."""
+    import tempfile
+    import uuid as _uuid
+
+    if not (file.filename or "").lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Send the samples as a .zip")
+    if not 0.0 <= val_split < 0.9:
+        raise HTTPException(status_code=400, detail="val_split is 0 to 0.9")
+    try:
+        names = json.loads(rename) if rename else {}
+        assert isinstance(names, dict)
+    except (ValueError, AssertionError):
+        raise HTTPException(status_code=400, detail='rename is JSON like {"palmtree": "date_palm"}')
+    settings.ensure_dirs()
+    tmp_root = settings.DATA_DIR / "tmp"
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="import-", dir=tmp_root))
+    zpath = work / f"{_uuid.uuid4().hex}.zip"
+    with open(zpath, "wb") as fh:
+        while chunk := await file.read(1 << 20):
+            fh.write(chunk)
+    try:
+        _safe_extract(zpath, work / "x")
+    except HTTPException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    except Exception as exc:  # noqa: BLE001 - not a zip
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"Can't open the zip: {exc}")
+    zpath.unlink(missing_ok=True)
+    job_id = get_store().create("dataset_export", progress=0.0, task="detect", image_name=file.filename, source="import")
+    background_tasks.add_task(_run_import, job_id, work / "x", names, val_split)
+    return {"job_id": job_id, "status": "queued"}

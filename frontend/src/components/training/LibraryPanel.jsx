@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client.js";
 import { classColor } from "../labels/AnnotationTool.jsx";
-import { IconClose } from "../ui/Icons.jsx";
+import { IconClose, IconUpload } from "../ui/Icons.jsx";
 import { fmtAreaKm2 } from "../../lib/prefs.js";
 
 // The sample library, beside the map toolbar. It shows the data folder as it
@@ -115,6 +115,21 @@ export default function LibraryPanel({ open, onClose, device = "cpu", onModelsCh
     return () => clearInterval(t);
   }, [busy, jobs, load]);
 
+  // samples made elsewhere: a .zip (Pascal VOC, YOLO or COCO) becomes a dataset version
+  const [imp, setImp] = useState(null);
+  const zipRef = React.useRef(null);
+  async function importZip() {
+    setErr(null);
+    const fd = new FormData();
+    fd.append("file", imp.file);
+    if (imp.from.trim() && imp.to.trim()) fd.append("rename", JSON.stringify({ [imp.from.trim()]: imp.to.trim() }));
+    try {
+      const r = await api.libraryImport(fd);
+      setJobs((l) => [{ kind: "build", id: r.job_id, label: `Importing ${imp.file.name}`, status: "queued" }, ...l]);
+      setImp(null);
+    } catch (e) { setErr(e.detail?.message || e.detail || e.message); }
+  }
+
   // "Train on GPU": upload first when needed, then start the pod
   async function startGpu(ds, label) {
     const entry = { kind: "gpu", label, version: ds.version, group: ds.group };
@@ -198,8 +213,20 @@ export default function LibraryPanel({ open, onClose, device = "cpu", onModelsCh
         {c && <span className="analysis-count lib-sync">
           <span className={`lib-dot ${lastPushed ? "on" : ""}`} />{lastPushed ? `Hugging Face up to ${lastPushed.version}` : "On this computer"}
         </span>}
+        <button type="button" className="panel-close-btn" onClick={() => setImp((v) => (v ? null : { from: "", to: "" }))}
+                aria-label="Import samples" title="Import samples: a .zip of Pascal VOC, YOLO or COCO"><IconUpload /></button>
         <button type="button" className="panel-close-btn" onClick={onClose} aria-label="Close"><IconClose /></button>
       </header>
+      {imp && (
+        <div className="lib-import">
+          <input ref={zipRef} type="file" hidden accept=".zip" onChange={(e) => setImp({ ...imp, file: e.target.files?.[0] || null })} />
+          <button type="button" className="quiet-button" onClick={() => zipRef.current?.click()}>{imp.file ? imp.file.name : "Choose .zip"}</button>
+          <input className="train-input mono" placeholder="palmtree" aria-label="Class in the file" value={imp.from} onChange={(e) => setImp({ ...imp, from: e.target.value })} />
+          <span className="train-dim">→</span>
+          <input className="train-input mono" placeholder="date_palm" aria-label="Class here" value={imp.to} onChange={(e) => setImp({ ...imp, to: e.target.value })} />
+          <button type="button" className="quiet-button" disabled={!imp.file} onClick={importZip}>Import</button>
+        </div>
+      )}
       {!lib && !err && <p className="perf-empty">Reading the library…</p>}
       {lib && !lib.classes.length && <p className="perf-empty">No samples yet. Label objects in Train › Label: each class gets its own folder here.</p>}
       {lib && lib.classes.length > 0 && (

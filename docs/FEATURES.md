@@ -414,6 +414,15 @@ for when it is exposed to a network (all in `backend/.env.example`):
   row has a delete button: the class and its labels go, after a confirmation
   when it has labels. Verified with Playwright: 3 classes added from the
   library, one deleted.
+- **Import samples** (Library > the upload icon; `POST /api/library/import`,
+  `app/training/dataset_import.py`): a .zip of labelled pictures in Pascal VOC
+  (.xml per picture, as LabelImg saves), YOLO (.txt + classes.txt / data.yaml)
+  or COCO (.json) becomes a YOLO dataset version of its classes, split 80/20 by
+  picture, with pictures without boxes kept as negatives, and one class renamed
+  on the way (palmtree -> date_palm). Pictures need no coordinates. Unsafe zip
+  names are refused. Verified: `test_dataset_import_offline.py` (3), the
+  Date_Tree repo (1,078 tiles, 9,874 boxes: 862 train / 216 val, all boxes
+  kept), Playwright import from the Library panel.
 - **Georeference panel** (as in ArcGIS Pro; opened from the raster check of an
   image with no CRS; `components/georef/`, `app/engine/georef_fit.py`):
   Prepare (Fit to view, Move, Scale, Rotate, Flip, Centre, see-through), Adjust

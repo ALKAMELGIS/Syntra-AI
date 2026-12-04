@@ -250,6 +250,7 @@ export const api = {
     if (!res.ok) return handle(res);
     return res.blob();
   },
+  libraryImport: (form) => request(`${BASE}/library/import`, { method: "POST", body: form }).then(handle),
   libraryBuild: (slug, body = {}) => request(`${BASE}/library/${encodeURIComponent(slug)}/build`, json(body)).then(handle),
   libraryApprove: (group, version) => request(`${BASE}/library/${encodeURIComponent(group)}/approve`, json({ version })).then(handle),
   estimate: (body) => request(`${BASE}/predict/estimate`, json(body)).then(handle),
