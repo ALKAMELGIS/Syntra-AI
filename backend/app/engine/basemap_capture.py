@@ -123,7 +123,7 @@ def _url(template: str, z: int, x: int, y: int) -> str:
 def _fetch_http(url: str) -> bytes:
     import httpx
 
-    r = httpx.get(url, timeout=20.0, follow_redirects=False, headers={"User-Agent": "Syntra-AI/1.0 (training data from a licensed basemap)"})
+    r = httpx.get(url, timeout=8.0, follow_redirects=False, headers={"User-Agent": "Syntra-AI/1.0 (training data from a licensed basemap)"})
     r.raise_for_status()
     return r.content
 
@@ -184,6 +184,21 @@ def capture_auto(template: str, bbox, max_zoom: int, out: Path, fetch=_fetch_htt
     """capture() at the finest zoom that fits; when the service has nothing at that
     zoom (its cache stops lower), one level coarser, a few times."""
     z = best_zoom(bbox, max_zoom)
+    # one tile in the middle first: a service that doesn't answer fails in seconds,
+    # not after every tile of the area has timed out
+    w, s_, e, n = bbox
+    for zz in range(z, max(0, z - tries), -1):
+        cx, cy = _tile_xy((w + e) / 2, (s_ + n) / 2, zz)
+        try:
+            fetch(_url(template, zz, int(cx), int(cy)))
+            z = zz
+            break
+        except Exception as exc:  # noqa: BLE001
+            probe_error = exc
+    else:
+        host = urlsplit(template.replace("{", "").replace("}", "")).hostname
+        raise CaptureError(f"{host} didn't answer from this computer ({type(probe_error).__name__}): "
+                           "it may need its own network (VPN) or a sign-in")
     last = None
     for _ in range(tries):
         try:

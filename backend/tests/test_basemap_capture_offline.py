@@ -115,3 +115,16 @@ def test_auto_zoom_takes_the_finest_that_fits_and_steps_down_when_the_service_ha
         return tile.getvalue()
     info = bc.capture_auto("https://t.example/{z}/{y}/{x}", box, 20, tmp_path / "a.tif", fetch)
     assert info["zoom"] == 18 and info["missing"] == 0
+
+
+def test_a_service_that_does_not_answer_fails_fast_with_a_clear_reason(tmp_path):
+    from app.engine import basemap_capture as bc
+
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        raise OSError("connect timeout")
+    with pytest.raises(bc.CaptureError, match="didn't answer"):
+        bc.capture_auto("https://sdi.example/{z}/{y}/{x}", (54.57, 24.42, 54.575, 24.425), 20, tmp_path / "a.tif", fetch)
+    assert len(calls) <= 4                                      # the probe tiles only, not the whole area
