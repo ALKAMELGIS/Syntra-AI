@@ -182,7 +182,10 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </button>
       </div>
 
-      {mode === "basemap" && <BasemapDetect aoi={aoi} models={models} onImage={onImageUploaded} onRun={onRun} />}
+      {mode === "basemap" && (
+        <BasemapDetect aoi={aoi} models={models} onImage={onImageUploaded} onRun={onRun}
+                       onUseFile={() => { setMode("single"); setTimeout(() => fileInput.current?.click(), 0); }} />
+      )}
 
       {mode === "local" && (
         <>

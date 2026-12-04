@@ -3,7 +3,7 @@
 // here, at the finest zoom that fits; then the model runs on it.
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client.js";
-import { IconPlay, IconRectangle } from "../ui/Icons.jsx";
+import { IconPlay, IconRectangle, IconUpload } from "../ui/Icons.jsx";
 import { fmtAreaKm2 } from "../../lib/prefs.js";
 
 const URL_KEY = "syntra_basemap_url";
@@ -22,7 +22,7 @@ function km2(b) {
   return (b[2] - b[0]) * k * (b[3] - b[1]) * 111.32;
 }
 
-export default function BasemapDetect({ aoi, models, onImage, onRun }) {
+export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }) {
   const [srcs, setSrcs] = useState(null);
   const [url, setUrlState] = useState(() => { try { return localStorage.getItem(URL_KEY) || ""; } catch { return ""; } });
   const [model, setModel] = useState(null);
@@ -71,7 +71,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun }) {
       {useUrl && (
         <label className="bm-field"><span>Imagery</span>
           <input className="train-input mono" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false}
-                 placeholder="https://…/MapServer" aria-label="Imagery service" />
+                 placeholder="Imagery service you may use (…/MapServer)" aria-label="Imagery service" />
         </label>
       )}
       {!runnable.some((m) => /palm/i.test(`${m.model_id} ${m.name}`)) && <p className="bm-note">Date palms: Install it in the list below</p>}
@@ -79,6 +79,11 @@ export default function BasemapDetect({ aoi, models, onImage, onRun }) {
         {busy || <><IconPlay /> Run</>}
       </button>
       {err && <p className="train-error">{err}</p>}
+      {(useUrl || err) && (
+        <button type="button" className="link-button bm-file" onClick={onUseFile}>
+          <IconUpload /> Run on a GeoTIFF of this area
+        </button>
+      )}
     </div>
   );
 }

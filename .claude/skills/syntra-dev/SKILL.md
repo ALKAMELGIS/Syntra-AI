@@ -334,3 +334,14 @@ floors; model weights never go in git.
 - Never fold samples whose licence doesn't allow training (Google or Esri
   imagery) into the library.
 
+## 8. Imagery sources for detection
+
+- Detection and training run only on imagery the user may analyse: their own
+  uploads, their organisation's service (`SYNTRA_IMAGERY_URL`), or open data.
+  Google, Esri World Imagery and Bing stay display-only (`BLOCKED` in
+  `basemap_capture.py`), whatever the request; don't add a way around it.
+- No dead ends: when a tool can't get imagery, say why in one line and offer
+  the path that works (Run on a GeoTIFF of this area, Upload, Georeference).
+- An unreachable service must fail in seconds (probe one tile first), never
+  leave a button spinning.
+
