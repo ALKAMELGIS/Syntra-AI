@@ -261,3 +261,10 @@ def test_microsoft_coverage_from_its_tile_list(tmp_path):
     get, _ = _ms_fake(bbox)
     assert fp.microsoft_covers(bbox, tmp_path, get=get) is True
     assert fp.microsoft_covers([-175.35, -21.1, -175.34, -21.09], tmp_path, get=get) is False
+
+
+def test_out_of_memory_is_said_plainly():
+    from app.api.predict import plain_error
+    msg = plain_error(RuntimeError("Unable to allocate 8.47 MiB for an array with shape (1490, 1490)"))
+    assert "ran out of memory" in msg and "MiB" not in msg
+    assert plain_error(ValueError("other")) == "other"

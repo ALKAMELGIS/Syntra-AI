@@ -419,7 +419,10 @@ floors; model weights never go in git.
   `MAX_MASK_PIXELS`), stream tiles, and keep memory bounded instead of
   asking for an area of interest. Test it with a cap lowered by monkeypatch.
 - A failed run shows its reason in Analysis, under the row, in words the user
-  can act on; never only in a tooltip.
+  can act on (`plain_error`: out of memory becomes "let training finish, then
+  Run again"); never only in a tooltip, never a raw exception.
+- Failed rows go last and have a remove (×). After a reload, a model's run that
+  is still going or finished wins over a newer failure of the same model.
 
 ## 14. A drawn area off the image, and CPU training
 

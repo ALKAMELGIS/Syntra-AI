@@ -123,10 +123,13 @@ export default function App({ user = null, onSignOut = null }) {
         }
         return;
       }
+      // per model: a run still going, else the newest finished one; a failure only when
+      // nothing better exists (a later retry that is running must not hide behind it)
+      const rank = (j) => (TERMINAL.has(j.status) ? (j.status === "completed" ? 1 : 2) : 0);
       const restored = {};
-      for (const j of recent) {
+      for (const j of recent) {                       // list is newest first
         const key = jobKey(j.image_id, j.model_id);
-        if (!restored[key]) restored[key] = j; // list is newest first
+        if (!restored[key] || rank(j) < rank(restored[key])) restored[key] = j;
       }
       if (Object.keys(restored).length === 0) return;
       setJobs((prev) => ({ ...restored, ...prev }));   // Analysis stays closed: the person opens it
@@ -665,6 +668,7 @@ export default function App({ user = null, onSignOut = null }) {
             focusFeature={focusFeature}
             analysisPanel={
               <AnalysisPanel entries={analysisEntries} colorFor={colorFor} onClose={() => setAnalysisOpen(false)}
+                             onRemove={removeResult}
                 minScore={minScore} onMinScore={setMinScore} shownCount={shownCount} onFocus={setFocusFeature} />
             }
           />

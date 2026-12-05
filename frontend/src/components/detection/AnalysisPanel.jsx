@@ -71,7 +71,7 @@ function useRunStats(job) {
   return ok ? stats : null;
 }
 
-function JobRow({ entry, color, shown, onReview }) {
+function JobRow({ entry, color, shown, onReview, onRemove }) {
   const stats = useRunStats(entry.job);
   const { job, modelMeta, imageName } = entry;
   const running = !TERMINAL.has(job.status);
@@ -93,6 +93,9 @@ function JobRow({ entry, color, shown, onReview }) {
       <div className="analysis-row-main">
         <span className="analysis-swatch" style={{ background: color }} />
         <span className="analysis-name">{modelMeta?.name || job.model_id}</span>
+        {onRemove && TERMINAL.has(job.status) && job.status !== "completed" && (
+          <button type="button" className="analysis-remove" title="Remove" aria-label="Remove this failed run" onClick={onRemove}><IconClose /></button>
+        )}
         {job.status === "completed" && job.result && (
           <span className="analysis-count mono">
             {job.result.summary?.vegetation_area_ha != null ? `${job.result.summary.vegetation_area_ha} ha`
@@ -141,7 +144,7 @@ function JobRow({ entry, color, shown, onReview }) {
   );
 }
 
-export default function AnalysisPanel({ entries, colorFor, onClose, minScore = 0, onMinScore, shownCount, onFocus }) {
+export default function AnalysisPanel({ entries, colorFor, onClose, minScore = 0, onMinScore, shownCount, onFocus, onRemove }) {
   const hasScores = entries?.some((e) => e.job.status === "completed" && !e.job.result?.summary);
   const [reviewing, setReviewing] = useState(null);           // entry key
   const reviewEntry = reviewing && entries?.find((e) => e.key === reviewing);
@@ -175,9 +178,9 @@ export default function AnalysisPanel({ entries, colorFor, onClose, minScore = 0
         <p className="analysis-empty">No runs yet</p>
       ) : (
         <ul className="analysis-list">
-          {entries.map((entry) => (
+          {[...entries].sort((a, b) => Number(a.job.status === "error" || a.job.status === "interrupted") - Number(b.job.status === "error" || b.job.status === "interrupted")).map((entry) => (
             <JobRow key={entry.key} entry={entry} shown={shownCount?.(entry.key)} color={colorFor(entry.job.model_id)}
-                    onReview={() => setReviewing(entry.key)} />
+                    onReview={() => setReviewing(entry.key)} onRemove={onRemove && (() => onRemove(entry.key))} />
           ))}
         </ul>
       )}

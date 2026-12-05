@@ -134,9 +134,18 @@ def _run_job(job_id: str, req: PredictRequest):
             duration_seconds=result.duration_seconds, device=result.device_used,
         )
     except Exception as exc:
-        jobs.update(job_id, status="error", error=str(exc))
+        jobs.update(job_id, status="error", error=plain_error(exc))
         record_run(settings.DATA_DIR, req.model_id, status="error")
         _refund(job_id)
+
+
+def plain_error(exc: Exception) -> str:
+    """What went wrong, in words the user can act on."""
+    text = str(exc)
+    if isinstance(exc, MemoryError) or "Unable to allocate" in text or "bad allocation" in text:
+        return ("The computer ran out of memory, likely because training or another run was using it. "
+                "Let that finish, then Run again")
+    return text
 
 
 def _count_aoi_tiles(path: str, aoi, tile: int, overlap: float) -> int:
