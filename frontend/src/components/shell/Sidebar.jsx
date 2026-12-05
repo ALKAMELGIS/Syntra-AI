@@ -53,7 +53,9 @@ function useRunEstimate(image, selectedModels, aoi) {
 
 export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, running, hasAoi = false, onClearAoi, aoi = null }) {
   const optimizing = useOptimizeJob(image, onImageUploaded);
-  const estimate = useRunEstimate(image, selectedModels, aoi);
+  // the whole image by default; the drawn area only when ticked
+  const [inArea, setInArea] = useState(false);
+  const estimate = useRunEstimate(image, selectedModels, inArea ? aoi : null);
   const fileInput = useRef(null);
   const batchInput = useRef(null);
   const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
@@ -155,9 +157,9 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
 
   function handleRunClick() {
     if (mode === "single") {
-      onRun([image]);
+      onRun([image], undefined, { inArea });
     } else {
-      onRun(batchImages);
+      onRun(batchImages, undefined, { inArea });
     }
   }
 
@@ -304,13 +306,10 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
 
       <div className="run-dock">
       {hasAoi && (
-        <div className="aoi-chip">
-          <span className="aoi-chip-swatch" />
-          <span className="aoi-chip-label">Drawn area only</span>
-          <button className="aoi-chip-clear" title="Analyse the whole image" onClick={onClearAoi}>
-            <IconClose />
-          </button>
-        </div>
+        <label className="aoi-toggle">
+          <input type="checkbox" checked={inArea} onChange={(e) => setInArea(e.target.checked)} />
+          <span>Only the drawn area</span>
+        </label>
       )}
       {mode !== "batch" && estimate && !running && (
         <p className="run-estimate mono" title={estimate.seconds == null ? "The time shows after this model has run once on this computer" : `Measured on this computer (${estimate.device})`}>
@@ -320,7 +319,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </p>
       )}
       <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
-        {running ? "Running…" : <><IconPlay /> {hasAoi ? "Run in area" : "Run prediction"}</>}
+        {running ? "Running…" : <><IconPlay /> {hasAoi && inArea ? "Run in area" : "Run prediction"}</>}
       </button>
       </div>
     </div>

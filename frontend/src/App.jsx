@@ -206,7 +206,8 @@ export default function App({ user = null, onSignOut = null }) {
     return () => clearInterval(pollRef.current);
   }, [jobs]);
 
-  async function handleRun(images, modelIds = selectedModels) {
+  // opts.inArea: only the drawn area (an explicit choice); otherwise the whole image
+  async function handleRun(images, modelIds = selectedModels, opts = {}) {
     setMobilePane("map");
     const validImages = (images || []).filter(Boolean);
     if (validImages.length === 0 || modelIds.length === 0) return;
@@ -220,7 +221,7 @@ export default function App({ user = null, onSignOut = null }) {
             model_id: modelId,
             gpu_indices: gpuIndices,
             ...detectionOptions(),
-            ...(aoi ? { aoi } : {}),
+            ...(aoi && opts.inArea ? { aoi } : {}),
           });
           setJobs((prev) => ({
             ...prev,
