@@ -5,6 +5,7 @@
    Moments   the imagery on the map with its colour-coded detection layers
    Signature instrument readouts: GSD, versions, counts and coordinates in tabular mono */
 :root {
+  color-scheme: dark;            /* native controls (select lists, scrollbars, date pickers) follow the theme */
   /* graphite ramp, a hair cool */
   --bg: #0d0f12;
   --panel: #14171b;
@@ -60,6 +61,7 @@
 
 /* light theme: the same roles, re-valued */
 .theme-light {
+  color-scheme: light;
   --bg: #f5f6f8;
   --panel: #ffffff;
   --hover-bg: #eef0f3;
@@ -79,3 +81,8 @@
   --shadow-panel: 0 8px 24px rgba(20, 24, 30, 0.12);
   --shadow-modal: 0 16px 48px rgba(20, 24, 30, 0.18);
 }
+
+/* Native select lists: their options draw on the panel colour, in both themes
+   (Windows otherwise paints them white with the theme's light text on top). */
+select option, select optgroup { background-color: var(--panel); color: var(--text); }
+select option:disabled { color: var(--text-muted); }

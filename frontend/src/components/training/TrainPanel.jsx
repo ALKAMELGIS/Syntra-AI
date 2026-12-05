@@ -226,7 +226,13 @@ export default function TrainPanel({
                     if (img) { onImageChange(img); setSrcMenu(null); }
                   }}>
                     <option value="">From library</option>
-                    {images.map((i) => <option key={i.image_id} value={i.image_id}>{i.filename}</option>)}
+                    {images.map((i) => (
+                      // the same name uploaded twice: the date and size tell them apart
+                      <option key={i.image_id} value={i.image_id}>
+                        {i.filename}{images.filter((j) => j.filename === i.filename).length > 1
+                          ? ` · ${(i.uploaded_at || "").slice(0, 16).replace("T", " ")} · ${Math.round((i.size_bytes || 0) / 1048576)} MB` : ""}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <button type="button" role="menuitem" className={`lt-src-item ${srcMenu === "basemap" ? "on" : ""}`}

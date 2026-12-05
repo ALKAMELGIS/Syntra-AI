@@ -369,4 +369,10 @@ floors; model weights never go in git.
   compound WKT of 1,000+ characters that floods the layout. Show
   `crsLabel(crs)` from `src/lib/crs.js` (EPSG code, else the name) and put the
   full text in `title`. Any one-line readout gets `min-width: 0` plus ellipsis.
+- Native controls follow the theme: `color-scheme` is set on `:root` (dark)
+  and `.theme-light`, and select options draw on `--panel` with `--text`
+  (tokens.css). Don't style a single `<select>` around it; check a new
+  dropdown open, in both themes, on Windows.
+- A list of user items (images, models, datasets) must tell same-named items
+  apart (date, size or version), never show two identical rows.
 
