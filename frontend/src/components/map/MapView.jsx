@@ -43,9 +43,7 @@ export default function MapView({
       BASEMAPS.org = { label: org.label, url: org.tiles, attribution: org.label, maxNativeZoom: org.max_zoom || 20 };
       if (!BASEMAP_ORDER.includes("org")) BASEMAP_ORDER.unshift("org");
       setOrgReady(true);
-      try {
-        if (!localStorage.getItem("syntra_org_basemap_set")) { localStorage.setItem("syntra_org_basemap_set", "1"); setBasemap("org"); }
-      } catch { /* private mode */ }
+
     }).catch(() => {});
   }, []);
   // the panel beside the toolbar is App's `panel`: opening one closes the others
@@ -324,11 +322,20 @@ export default function MapView({
       setGeoOverride((g) => ({ ...g, [l.key]: gj }));
     } catch { /* the values are saved; the next refresh shows them */ }
   }
-  const bm = BASEMAPS[basemap] || null;
+  // a basemap that no longer exists (an imagery service taken off the engine) shows Imagery
+  const bm = BASEMAPS[basemap] || BASEMAPS.satellite;
   // Basemap health: tiles that never load (offline, firewall) leave the map
   // black with no explanation; say so in one line.
   const [tiles, setTiles] = useState({ ok: false, failed: 0 });
   useEffect(() => setTiles({ ok: false, failed: 0 }), [basemap]);
+  // a basemap whose tiles never load falls back to Imagery, with a note, rather than a black map
+  const [fellBack, setFellBack] = useState(null);
+  useEffect(() => {
+    if (tiles.ok || tiles.failed < 4 || basemap === "satellite" || bm?.needsKey) return;
+    setFellBack(bm?.label || basemap);
+    setBasemap("satellite");
+  }, [tiles, basemap]);
+  useEffect(() => { if (!fellBack) return undefined; const t = setTimeout(() => setFellBack(null), 8000); return () => clearTimeout(t); }, [fellBack]);
   const aoiLabel = measurement != null ? String(measurement) : null;
   // The preview is drawn in Web Mercator; only its own corners place it exactly.
   // (Without them the overlay is not drawn: the old lat/lon box misplaced it.)
@@ -437,7 +444,8 @@ export default function MapView({
         <PointPicker />
         {geo && <GeorefLayer geo={geo} onGeo={patchGeo} />}
       </MapContainer>
-      {bm && !tiles.ok && tiles.failed >= 4 && (
+      {fellBack && <p className="basemap-note" role="status">{fellBack} can't load from this computer: showing Imagery</p>}
+      {bm && !tiles.ok && tiles.failed >= 4 && !fellBack && (basemap === "satellite" || bm.needsKey) && (
         <p className="basemap-note" role="status">
           {bm.needsKey ? "Google base map needs a working key: Layers > Basemap" : `${bm.label} base map can't load: this computer can't reach its tile server`}
         </p>

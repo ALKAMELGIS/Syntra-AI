@@ -344,4 +344,7 @@ floors; model weights never go in git.
   the path that works (Run on a GeoTIFF of this area, Upload, Georeference).
 - An unreachable service must fail in seconds (probe one tile first), never
   leave a button spinning.
+- The map is never left black: a basemap whose tiles don't load (or that no
+  longer exists) falls back to Imagery with a one-line note. Don't make an
+  optional service the default basemap; offer it in the list.
 
