@@ -149,6 +149,13 @@ export default function App({ user = null, onSignOut = null }) {
     setJobs((prev) => { const n = { ...prev }; delete n[key]; return n; });
     setGeojsonByKey((prev) => { const n = { ...prev }; delete n[key]; return n; });
     if (j?.job_id) api.hideJob(j.job_id).catch(() => {});
+    // a failure removed takes the model's older failures on this image with it, so they
+    // don't come back one by one after a reload
+    if (j && j.status !== "completed" && j.image_id) {
+      api.listJobs("predict", 50, j.image_id).then((list) => list
+        .filter((x) => x.model_id === j.model_id && x.job_id !== j.job_id && (x.status === "error" || x.status === "interrupted"))
+        .forEach((x) => api.hideJob(x.job_id).catch(() => {}))).catch(() => {});
+    }
   }, [jobs]);
 
   useEffect(() => {
