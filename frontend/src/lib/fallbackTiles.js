@@ -15,6 +15,10 @@ export const FallbackTileLayer = L.TileLayer.extend({
     img.alt = "";
     img.setAttribute("role", "presentation");
     img.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;";
+    // the box clips a coarser tile to its part; mix-blend-mode (the class) closes the
+    // hairline seams at fractional positions, as Leaflet does for its own <img> tiles
+    box.className = "fallback-tile";
+    box.style.overflow = "hidden";
     box.appendChild(img);
     let depth = 0;
     img.onload = () => done(null, box);

@@ -2729,3 +2729,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .analysis-remove { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: auto; padding: 0; border: none; border-radius: var(--radius-control); background: transparent; color: var(--text-muted); cursor: pointer; transition: background-color 0.12s var(--ease), color 0.12s var(--ease); }
 .analysis-remove:hover { background: var(--hover-bg); color: var(--text); }
 .analysis-remove svg { font-size: var(--fs-14); }
+.leaflet-container .fallback-tile { mix-blend-mode: plus-lighter; }
