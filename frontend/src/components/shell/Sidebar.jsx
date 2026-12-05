@@ -53,9 +53,8 @@ function useRunEstimate(image, selectedModels, aoi) {
 
 export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, running, hasAoi = false, onClearAoi, aoi = null }) {
   const optimizing = useOptimizeJob(image, onImageUploaded);
-  // the whole image by default; the drawn area only when ticked
-  const [inArea, setInArea] = useState(false);
-  const estimate = useRunEstimate(image, selectedModels, inArea ? aoi : null);
+  // a Run always covers the whole image
+  const estimate = useRunEstimate(image, selectedModels, null);
   const fileInput = useRef(null);
   const batchInput = useRef(null);
   const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
@@ -157,9 +156,9 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
 
   function handleRunClick() {
     if (mode === "single") {
-      onRun([image], undefined, { inArea });
+      onRun([image]);
     } else {
-      onRun(batchImages, undefined, { inArea });
+      onRun(batchImages);
     }
   }
 
@@ -305,12 +304,6 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       />
 
       <div className="run-dock">
-      {hasAoi && (
-        <label className="aoi-toggle">
-          <input type="checkbox" checked={inArea} onChange={(e) => setInArea(e.target.checked)} />
-          <span>Only the drawn area</span>
-        </label>
-      )}
       {mode !== "batch" && estimate && !running && (
         <p className="run-estimate mono" title={estimate.seconds == null ? "The time shows after this model has run once on this computer" : `Measured on this computer (${estimate.device})`}>
           {[estimate.area_km2 != null ? fmtAreaKm2(estimate.area_km2, estimate.area_km2 < 10 ? 2 : 0) : null,
@@ -319,7 +312,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </p>
       )}
       <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
-        {running ? "Running…" : <><IconPlay /> {hasAoi && inArea ? "Run in area" : "Run prediction"}</>}
+        {running ? "Running…" : <><IconPlay /> Run prediction</>}
       </button>
       </div>
     </div>
