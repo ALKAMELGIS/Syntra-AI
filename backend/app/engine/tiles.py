@@ -113,7 +113,12 @@ def render_tile(path: str, z: int, x: int, y: int, bands: tuple[int, ...] | None
     out[r0:r1, c0:c1, :3] = data
     out[r0:r1, c0:c1, 3] = np.where(valid, 255, 0)
     buf = io.BytesIO()
-    Image.fromarray(out, mode="RGBA").save(buf, format="PNG", optimize=False)
+    if out[..., 3].min() == 255:
+        # a tile inside the image: JPEG is ~5x smaller and faster to make than PNG,
+        # so the sharp tiles replace the blurred ones sooner while zooming
+        Image.fromarray(out[..., :3], mode="RGB").save(buf, format="JPEG", quality=88)
+    else:
+        Image.fromarray(out, mode="RGBA").save(buf, format="PNG", compress_level=1)
     return buf.getvalue()
 
 
@@ -133,6 +138,20 @@ _TILE_CACHE_MAX = 96 * 1024 * 1024
 _TILE_LOCK = threading.Lock()
 
 
+def _disk_path(path: str, st, z, x, y, bands, stretch):
+    """Where a rendered tile is kept on disk (data/cache/tiles), so a place seen
+    before shows at once, after a restart too. Keyed by the file's version and the
+    display choice; None when the data folder isn't known."""
+    import hashlib
+    try:
+        from app.core.config import settings
+        root = settings.DATA_DIR / "cache" / "tiles"
+    except Exception:  # noqa: BLE001
+        return None
+    ver = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime_ns}|{bands}|{stretch}".encode()).hexdigest()[:16]
+    return root / ver / str(z) / str(x) / f"{y}.bin"
+
+
 def cached_tile(path: str, z: int, x: int, y: int, bands: tuple[int, ...] | None = None,
                 stretch: tuple[float, float] | None = None) -> bytes | None:
     global _TILE_CACHE, _TILE_CACHE_BYTES
@@ -146,7 +165,24 @@ def cached_tile(path: str, z: int, x: int, y: int, bands: tuple[int, ...] | None
         if key in _TILE_CACHE:
             _TILE_CACHE.move_to_end(key)
             return _TILE_CACHE[key]
-    png = render_tile(path, z, x, y, bands, stretch)
+    disk = _disk_path(path, st, z, x, y, bands, stretch)
+    png = None
+    if disk is not None and disk.exists():
+        try:
+            data = disk.read_bytes()
+            png = data or None
+        except OSError:
+            disk = None
+    else:
+        png = render_tile(path, z, x, y, bands, stretch)
+        if disk is not None:
+            try:
+                disk.parent.mkdir(parents=True, exist_ok=True)
+                tmp = disk.with_suffix(".tmp")
+                tmp.write_bytes(png or b"")
+                os.replace(tmp, disk)
+            except OSError:
+                pass
     with _TILE_LOCK:
         _TILE_CACHE[key] = png
         _TILE_CACHE_BYTES += len(png or b"")

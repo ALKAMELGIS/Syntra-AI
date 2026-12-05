@@ -54,3 +54,28 @@ def test_map_display_is_stretched_but_detection_is_not(tmp_path):
     stored = plan_rgb(p, stretch="none")
     assert stored.hi == [255.0, 255.0, 255.0]
     assert parse_display(None, "none") == (None, "none")
+
+
+def test_tiles_are_kept_on_disk_and_inside_tiles_are_jpeg(tmp_path, monkeypatch):
+    import numpy as np
+    import pytest
+    rasterio = pytest.importorskip("rasterio")
+    from rasterio.transform import from_origin
+
+    from app.core.config import settings
+    from app.engine import tiles
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(tiles, "_TILE_CACHE", None)
+    f = tmp_path / "scene.tif"
+    with rasterio.open(f, "w", driver="GTiff", width=2048, height=2048, count=3, dtype="uint8", crs="EPSG:3857",
+                       transform=from_origin(0, 1000, 0.5, 0.5)) as d:
+        d.write(np.full((3, 2048, 2048), 120, np.uint8))
+    z = 18
+    x, y = 2 ** (z - 1), 2 ** (z - 1) - 1                      # a tile just above the equator at 0 E: inside the image
+    first = tiles.cached_tile(str(f), z, x, y)
+    assert first[:3] == b"\xff\xd8\xff"                           # JPEG
+    assert list((tmp_path / "cache" / "tiles").rglob("*.bin"))
+    monkeypatch.setattr(tiles, "_TILE_CACHE", None)                # a restart: memory gone
+    monkeypatch.setattr(tiles, "render_tile", lambda *a, **k: (_ for _ in ()).throw(AssertionError("rendered again")))
+    assert tiles.cached_tile(str(f), z, x, y) == first

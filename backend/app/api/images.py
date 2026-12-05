@@ -909,7 +909,9 @@ def get_image_tile(image_id: str, z: int, x: int, y: int, request: Request, band
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     headers = {"Cache-Control": "private, max-age=3600"}
-    return Response(content=png or _empty_png(), media_type="image/png", headers=headers)
+    body = png or _empty_png()
+    kind = "image/jpeg" if body[:3] == b"\xff\xd8\xff" else "image/png"
+    return Response(content=body, media_type=kind, headers=headers)
 
 
 @router.get("/{image_id}/preview.png")

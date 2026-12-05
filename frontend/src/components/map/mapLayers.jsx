@@ -44,7 +44,8 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
   // the preview (the file already has overviews, or the view is close in): a slower
   // sharp tile beats a fast blurred picture.
   const ready = !image.optimize_job_id || (image.health?.overviews?.length > 0) || (tileZoom != null && zoom >= tileZoom + 2);
-  const useTiles = ready && (custom || (tileZoom != null && zoom >= tileZoom));
+  // from one level before the preview runs out, so the next zoom already has sharp tiles
+  const useTiles = ready && (custom || (tileZoom != null && zoom >= tileZoom - 1));
   const ll = [[bounds.south, bounds.west], [bounds.north, bounds.east]];
   // The preview stays underneath at every zoom; tiles draw over it when they
   // are finer. A tile that is still loading shows the preview, never a hole,
@@ -64,9 +65,10 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
           zIndex={2}
           maxZoom={MAX_ZOOM}
           maxNativeZoom={Math.min(MAX_ZOOM, nativeZoom ?? MAX_ZOOM)}
-          // no requests mid-zoom (they are thrown away and look like flicker);
-          // a wider ring of tiles kept around the view for smooth panning
-          updateWhenZooming={false}
+          // tiles for the new zoom are asked for during the zoom, not after it, so
+          // the soft scaled frame is short; a wider ring is kept for smooth panning
+          updateWhenZooming
+          updateInterval={100}
           keepBuffer={6}
           noWrap
           opacity={opacity}
