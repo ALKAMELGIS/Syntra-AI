@@ -2708,3 +2708,5 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .ob-steps b { font-weight: 500; color: var(--text); }
 .ob-licence { margin: 0; font-size: var(--fs-11); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .analysis-licence { margin: 4px 0 0; font-size: var(--fs-11); color: var(--text-muted); }
+/* the Edit menu is portalled to the page: the toolbar scrolls on short screens and would clip it */
+.edit-menu.edit-menu-float { position: fixed; z-index: var(--z-menu); }

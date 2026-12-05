@@ -75,6 +75,8 @@ export default function MapDrawTools({
   useEffect(() => { if (otherPanelOpen) setMenuOpen(false); }, [otherPanelOpen]);
   const drawState = useRef({ overlay: null, start: null, points: [] });
   const wrapRef = useRef(null);
+  const menuRef = useRef(null);
+  const [menuAt, setMenuAt] = useState(null);       // {top, right}: the menu is portalled beside the button (the toolbar scrolls and would clip it)
 
   // Annotate binds its own mouse handlers to the same map; never run both.
   useEffect(() => {
@@ -130,7 +132,7 @@ export default function MapDrawTools({
   useEffect(() => {
     if (!menuOpen) return;
     function onDoc(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setMenuOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target) && !menuRef.current?.contains(e.target)) setMenuOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -260,13 +262,18 @@ export default function MapDrawTools({
         title="Edit: draw and measure"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((o) => { if (!o) onMenuOpen?.(); return !o; })}
+        onClick={() => {
+          const r = wrapRef.current.getBoundingClientRect();
+          setMenuAt({ top: r.top, right: window.innerWidth - r.left + 12 });
+          setMenuOpen((o) => { if (!o) onMenuOpen?.(); return !o; });
+        }}
       >
         <ButtonIcon />
       </button>
 
-      {menuOpen && (
-        <div className="edit-menu" role="menu">
+      {menuOpen && createPortal(
+        <div className="edit-menu edit-menu-float" role="menu" ref={menuRef}
+             style={menuAt ? { top: Math.min(menuAt.top, window.innerHeight - 290), right: menuAt.right } : undefined}>
           <div className="edit-menu-title">Draw and measure</div>
           {TOOLS.map(({ id, label, key, Icon }) => (
             <button
@@ -301,8 +308,7 @@ export default function MapDrawTools({
             <IconTrash className="edit-menu-icon" />
             <span className="edit-menu-label">Clear drawings</span>
           </button>
-        </div>
-      )}
+        </div>, document.body)}
 
       {activeTool && !menuOpen && createPortal(
         // Rendered into the map container so it can sit top-centre over the
