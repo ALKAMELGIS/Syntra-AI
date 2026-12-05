@@ -434,3 +434,14 @@ floors; model weights never go in git.
   (`autoparams`). On Windows each worker is a full torch process; 7 workers
   with a medium model ran an 8-thread laptop out of memory ("worker produced
   no output").
+
+## 15. Basemaps never show a "no data" picture
+
+- Esri tile services answer a tile they have no imagery for with a grey "Map
+  data not yet available" picture (HTTP 200, so Leaflet can't tell). Ask with
+  `?blankTile=false` (a 404 instead) and draw the basemap with
+  `FallbackTileLayer` (`lib/fallbackTiles.js`): a missing tile comes from the
+  nearest coarser zoom, cropped and enlarged. Mark such basemaps
+  `fallback: true` in `basemaps.js`. Checked on Tonga: Esri stops at z17 there.
+- In the Basemap tab the image's Run prediction is hidden: its own Run works
+  on the drawn area; the other Run would quietly analyse the loaded image.

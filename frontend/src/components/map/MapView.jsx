@@ -1,8 +1,8 @@
 // The map: Leaflet with the image, result layers, AOI and the remote sensing layer, plus the panels beside the toolbar.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { api } from "../../api/client";
-import { MapContainer, TileLayer, WMSTileLayer, GeoJSON, ImageOverlay, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, WMSTileLayer, GeoJSON, ImageOverlay, Popup, useMap } from "react-leaflet";
 import MapDrawTools from "./MapDrawTools.jsx";
 import PointPicker from "./PointPicker.jsx";
 import GeorefLayer from "../georef/GeorefLayer.jsx";
@@ -18,10 +18,29 @@ import LayersPanel from "./LayersPanel.jsx";
 import AttributeTable from "./AttributeTable.jsx";
 import { featuresBounds, fieldsOf, fmtValue } from "./layerUtils.js";
 import { BASEMAPS, BASEMAP_ORDER } from "./basemaps.js";
+import { FallbackTileLayer } from "../../lib/fallbackTiles.js";
+
+// a tile that failed: transparent, never the browser's broken-image box
+const NO_TILE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 import MapToolbar from "./MapToolbar.jsx";
 
 const STYLE_KEY = "syntra_layer_styles";
 import { MAX_ZOOM, LAYER_KEY, ADDED_COLOURS, SourceImage, FocusFeature, ImageFootprint, AutoFitSourceImage, VectorLayer, SelectionLayer, SelectTools, ViewTracker } from "./mapLayers.jsx";
+
+// Esri basemaps: a tile Esri has no imagery for comes from a coarser zoom, never its grey
+// "Map data not yet available" picture
+function FallbackBasemap({ bm, onTile }) {
+  const map = useMap();
+  const cb = useRef(onTile);
+  cb.current = onTile;
+  useEffect(() => {
+    const layer = new FallbackTileLayer(bm.url, { attribution: bm.attribution, maxZoom: MAX_ZOOM, maxNativeZoom: bm.maxNativeZoom, zIndex: 1 });
+    layer.on("tileload", () => cb.current?.());
+    layer.addTo(map);
+    return () => { layer.remove(); };
+  }, [map, bm.url]);
+  return null;
+}
 
 export default function MapView({
   panel = null, onPanel,
@@ -360,12 +379,14 @@ export default function MapView({
     <div className={`map-area ${libraryOpen ? "library-open" : ""} ${tableOpen && vlayers.length ? "table-open" : ""}`}
          style={{ "--raster-filter": imgFilter, ...(tableOpen && vlayers.length ? { "--dock-h": `${tableH}px` } : {}) }}>
       <MapContainer center={[24.7, 46.7]} zoom={5} maxZoom={MAX_ZOOM} scrollWheelZoom ref={setMap}>
-        {bm && <TileLayer
+        {bm?.fallback && <FallbackBasemap key={basemap} bm={bm} onTile={() => setTiles((t) => (t.ok ? t : { ...t, ok: true }))} />}
+        {bm && !bm.fallback && <TileLayer
           key={basemap}
           attribution={bm.attribution}
           url={bm.url}
           maxZoom={MAX_ZOOM}
           maxNativeZoom={bm.maxNativeZoom}
+          errorTileUrl={NO_TILE}
           eventHandlers={{
             tileload: () => setTiles((t) => (t.ok ? t : { ...t, ok: true })),
             tileerror: () => setTiles((t) => ({ ...t, failed: t.failed + 1 })),

@@ -326,7 +326,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
 
       {mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
 
-      <div className="run-dock">
+      {mode !== "basemap" && <div className="run-dock">
       {(aoiOff || (aoiPartly && mode !== "batch")) && onRunArea && (
         <div className="run-area-note">
           <span>{aoiOff ? "The drawn area is off the image: a model needs imagery there" : "Part of the drawn area is off the image"}</span>
@@ -346,7 +346,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
         {running ? "Running…" : <><IconPlay /> Run prediction</>}
       </button>
-      </div>
+      </div>}
     </div>
   );
 }
