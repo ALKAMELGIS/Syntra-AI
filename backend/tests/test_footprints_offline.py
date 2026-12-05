@@ -227,3 +227,22 @@ def test_snap_keeps_drops_and_flags(site, monkeypatch):
 
 def test_samples_refuse_an_unknown_image(client):
     assert client.post("/api/footprints/samples", json={"image_id": "nope"}).status_code == 404
+
+
+def test_osm_moves_to_the_next_server_when_one_is_busy(tmp_path, monkeypatch):
+    monkeypatch.setattr(fp, "OVERPASS", ["https://busy/api", "https://broken/api", "https://ok/api"])
+    monkeypatch.setattr(fp.time, "sleep", lambda s: None)
+    calls = []
+
+    def get(url, timeout=120, data=None):
+        calls.append(url)
+        if "busy" in url:
+            raise fp.FootprintError("502")
+        if "broken" in url:
+            return json.dumps({"elements": [], "remark": "runtime error: open64: 2 No such file"}).encode()
+        return json.dumps({"elements": []}).encode()
+    assert fp.fetch("osm", [54.35, 24.44, 54.37, 24.46], tmp_path, get=get) == []
+    assert calls == ["https://busy/api", "https://busy/api", "https://broken/api", "https://ok/api"]
+    monkeypatch.setattr(fp, "OVERPASS", ["https://busy/api"])
+    with pytest.raises(fp.FootprintError, match="busy"):
+        fp.fetch("osm", [54.35, 24.44, 54.37, 24.46], tmp_path, get=get)

@@ -26,6 +26,22 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
   useEffect(() => { setJob(null); setErr(null); }, [image?.image_id]);
   const setSrc = (v) => { setSrcState(v); try { localStorage.setItem(SRC_KEY, v); } catch { /* private mode */ } };
   const cur = sources.find((s) => s.id === src);
+  const [installing, setInstalling] = useState(false);
+  async function installDuck() {
+    setInstalling(true); setErr(null);
+    try {
+      const { job_id } = await api.startEnvironmentAction("install", "auto", ["duckdb"]);
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const j = await api.environmentActionStatus(job_id);
+        if (j.status === "completed") break;
+        if (j.status === "error" || j.status === "interrupted") throw new Error((j.log_tail || []).slice(-1)[0] || j.error || "pip failed");
+      }
+      const r = await api.footprintSources();
+      setSources(r.sources || []);
+    } catch (e) { setErr(e.detail || e.message); }
+    setInstalling(false);
+  }
   const busy = job && !["completed", "error", "interrupted"].includes(job.status);
 
   async function samples() {
@@ -51,7 +67,7 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
       <label className="bm-field"><span>Source</span>
         <select className="train-select" value={src} onChange={(e) => { setSrc(e.target.value); setJob(null); }}>
           {(sources.length ? sources : [{ id: "microsoft", name: "Microsoft", available: true }]).map((s) => (
-            <option key={s.id} value={s.id} disabled={!s.available}>{s.name}{s.available ? "" : " · needs DuckDB"}</option>
+            <option key={s.id} value={s.id}>{s.name}{s.available ? "" : " · needs DuckDB"}</option>
           ))}
         </select>
       </label>
@@ -60,7 +76,7 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
         <button type="button" className={`source-mode-tab ${use === "samples" ? "active" : ""}`} onClick={() => setUse("samples")}>Use as samples</button>
       </div>
       {use === "download" ? (
-        <button type="button" className="quiet-button ob-go" disabled={!image || running} onClick={() => onRun([image], [`footprints_${src}`])}>
+        <button type="button" className="quiet-button ob-go" disabled={!image || running || (cur && !cur.available)} onClick={() => onRun([image], [`footprints_${src}`])}>
           <IconDownload /> Get buildings
         </button>
       ) : (
@@ -85,7 +101,11 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
           {r && <p className="ob-licence mono" title={r.attribution}>{r.licence} · {cur?.name || src}</p>}
         </>
       )}
-      {cur && !cur.available && <p className="bm-note">Overture: pip install duckdb on the engine</p>}
+      {cur && !cur.available && (
+        <button type="button" className="link-button ob-install" disabled={installing} onClick={installDuck}>
+          {installing ? "Installing DuckDB…" : "Install DuckDB for Overture"}
+        </button>
+      )}
       {err && <p className="train-error">{String(err)}</p>}
     </section>
   );

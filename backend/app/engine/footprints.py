@@ -32,7 +32,10 @@ MAX_BUILDINGS = 150_000
 UA = {"User-Agent": "Syntra-AI (building footprints)"}
 
 MS_LINKS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv"
-OVERPASS = os.getenv("SYNTRA_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+# public Overpass servers, tried in turn (one is often at capacity)
+OVERPASS = [u.strip() for u in os.getenv(
+    "SYNTRA_OVERPASS_URL", "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,"
+    "https://overpass.kumi.systems/api/interpreter").split(",") if u.strip()]
 OVERTURE_STAC = "https://stac.overturemaps.org/catalog.json"
 
 SOURCES = {
@@ -148,7 +151,7 @@ def fetch_microsoft(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
         if rec.get("QuadKey", "").strip() in want:
             rows.append(rec)
     if not rows:
-        raise FootprintError("Microsoft has no buildings for this place")
+        raise FootprintError("Microsoft has no buildings for this country. Use Overture or OpenStreetMap")
     out = []
     for i, rec in enumerate(rows):
         name = f"{rec['Location'].strip()}_{rec['QuadKey'].strip()}.csv.gz".replace("/", "_")
@@ -180,11 +183,24 @@ def fetch_osm(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
     w, s, e, n = bbox
     q = (f"[out:json][timeout:180];(way[\"building\"]({s},{w},{n},{e});"
          f"relation[\"building\"][\"type\"=\"multipolygon\"]({s},{w},{n},{e}););out geom;")
-    body = get(OVERPASS, data=urllib.parse.urlencode({"data": q}).encode())
-    try:
-        d = json.loads(body)
-    except ValueError as exc:
-        raise FootprintError("OpenStreetMap is busy. Try again in a minute") from exc
+    d = None
+    for url in OVERPASS:
+        for attempt in range(2):
+            try:
+                body = get(url, data=urllib.parse.urlencode({"data": q}).encode())
+                d = json.loads(body)
+                if d.get("remark", "").lower().startswith(("runtime error", "error")):
+                    d = None                                   # a server with a broken database
+                    break
+                break
+            except (FootprintError, ValueError):
+                d = None
+                if attempt == 0:
+                    time.sleep(2)
+        if d is not None:
+            break
+    if d is None:
+        raise FootprintError("OpenStreetMap's servers are busy right now. Try again in a few minutes, or use Overture")
     out = []
     for el in d.get("elements", []):
         tags = el.get("tags") or {}
@@ -216,10 +232,12 @@ def overture_release(get=_get) -> str:
 
 
 def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
+    import importlib
+    importlib.invalidate_caches()                        # installed from the interface while running
     try:
         import duckdb
     except ImportError as exc:
-        raise FootprintError("Overture needs DuckDB on the engine: pip install duckdb. Or use Microsoft") from exc
+        raise FootprintError("Overture needs DuckDB: Install it under Source") from exc
     w, s, e, n = bbox
     rel = overture_release(get)
     con = duckdb.connect()

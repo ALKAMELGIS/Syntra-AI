@@ -49,6 +49,7 @@ REQUIRED: list[tuple[str, str, str]] = [
     ("dotenv", "python-dotenv", ".env config loading"),
     ("httpx", "httpx", "Sentinel Hub requests (remote sensing)"),
     ("huggingface_hub", "huggingface_hub", "samples and models on Hugging Face"),
+    ("duckdb", "duckdb", "Overture building footprints (Buildings · open data)"),
 ]
 
 BACKEND_ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"

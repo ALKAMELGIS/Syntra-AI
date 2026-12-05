@@ -7,3 +7,4 @@ ultralytics>=8.3.49          # YOLO detection, segmentation, OBB
 onnxruntime>=1.20            # ONNX model packs (onnxruntime-gpu or -directml for a GPU)
 scipy>=1.13                  # date palm crown splitting
 safetensors>=0.4             # date palm SegFormer weights
+duckdb>=1.1                  # Overture building footprints (Buildings · open data)

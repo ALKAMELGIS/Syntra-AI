@@ -28,6 +28,8 @@ def cache_dir():
 @router.get("/sources")
 def sources():
     from app.engine.footprints import MAX_KM2, SOURCES
+    import importlib
+    importlib.invalidate_caches()
     try:
         import duckdb  # noqa: F401
         duck = True
@@ -35,7 +37,7 @@ def sources():
         duck = False
     return {"max_km2": MAX_KM2, "sources": [
         {"id": k, **v, "model_id": f"footprints_{k}", "available": k != "overture" or duck,
-         "needs": None if k != "overture" or duck else "pip install duckdb"} for k, v in SOURCES.items()]}
+         "needs": None if k != "overture" or duck else "duckdb"} for k, v in SOURCES.items()]}
 
 
 class SamplesRequest(BaseModel):
