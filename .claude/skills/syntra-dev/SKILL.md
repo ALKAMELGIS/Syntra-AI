@@ -348,3 +348,13 @@ floors; model weights never go in git.
   longer exists) falls back to Imagery with a one-line note. Don't make an
   optional service the default basemap; offer it in the list.
 
+## 9. Showing a GeoTIFF on the map
+
+- An image must look as sharp as the original once the view is finer than its
+  2048 px preview: full-resolution tiles (`/api/images/{id}/tiles`) draw over the
+  preview. Never gate the tiles on something that can stay unset or busy for
+  minutes (the background optimise of a large file, a GSD not yet in the entry):
+  use the file's overviews, or work the GSD out from the footprint and width.
+- Check a display bug on the user's real file (tile render time and bytes)
+  before changing the renderer; the tiles are usually fine and the gate is wrong.
+

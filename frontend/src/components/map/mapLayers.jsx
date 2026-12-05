@@ -26,7 +26,10 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
   const lat = (bounds.north + bounds.south) / 2;
   const cosLat = Math.cos((lat * Math.PI) / 180);
-  const gsd = image.health?.gsd_m || image.gsd_x_m;
+  // ground metres a pixel; when the entry doesn't carry it yet (a big upload still
+  // being checked), worked out from its footprint, so zooming in still gets sharp tiles
+  const gsd = image.health?.gsd_m || image.gsd_x_m
+    || (image.width ? ((bounds.east - bounds.west) * 111320 * cosLat) / image.width : null);
   const sidePx = Math.max(image.width || 0, image.height || 0);
   // ground metres per preview pixel; tiles take over when the map shows finer than that
   const previewRes = gsd && sidePx ? (gsd * sidePx) / Math.min(PREVIEW_MAX_PX, sidePx) : null;
@@ -37,7 +40,11 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
   // zoomed-in tile can take seconds: stay on the preview until it finishes.
   // A band or stretch choice is drawn by the tile server, so it uses tiles at every zoom.
   const custom = Boolean(display?.bands?.length || display?.stretch);
-  const useTiles = !image.optimize_job_id && (custom || (tileZoom != null && zoom >= tileZoom));
+  // While it is being optimised, tiles are still drawn once the view is finer than
+  // the preview (the file already has overviews, or the view is close in): a slower
+  // sharp tile beats a fast blurred picture.
+  const ready = !image.optimize_job_id || (image.health?.overviews?.length > 0) || (tileZoom != null && zoom >= tileZoom + 2);
+  const useTiles = ready && (custom || (tileZoom != null && zoom >= tileZoom));
   const ll = [[bounds.south, bounds.west], [bounds.north, bounds.east]];
   // The preview stays underneath at every zoom; tiles draw over it when they
   // are finer. A tile that is still loading shows the preview, never a hole,
