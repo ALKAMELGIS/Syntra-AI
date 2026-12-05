@@ -3,7 +3,7 @@
 // "building" with training areas, ready for Train).
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client.js";
-import { IconBuilding, IconDownload, IconMove, IconWand, IconFilter, IconInfo, IconTrain } from "../ui/Icons.jsx";
+import { IconBuilding, IconDownload, IconMove, IconWand, IconFilter, IconInfo, IconTrain, IconDatabase } from "../ui/Icons.jsx";
 
 const SRC_KEY = "syntra_footprints_source";
 const STEPS = { queued: "Starting", footprints: "Getting buildings", align: "Aligning", snap: "Snapping with SAM", done: "Done" };
@@ -16,17 +16,41 @@ function addPreview(res) {
 
 export default function OpenBuildings({ image, onRun, onTrain, running }) {
   const [sources, setSources] = useState([]);
-  const [src, setSrcState] = useState(() => { try { return localStorage.getItem(SRC_KEY) || "microsoft"; } catch { return "microsoft"; } });
+  const [src, setSrcState] = useState(() => { try { return localStorage.getItem(SRC_KEY) || "overture"; } catch { return "overture"; } });
   const [use, setUse] = useState("download");
   const [job, setJob] = useState(null);
   const [err, setErr] = useState(null);
   const timer = useRef(null);
-  useEffect(() => { api.footprintSources().then((r) => setSources(r.sources || [])).catch(() => setSources([])); }, []);
+  useEffect(() => {
+    api.footprintSources().then((r) => {
+      setSources(r.sources || []);
+      let chosen = null;
+      try { chosen = localStorage.getItem(SRC_KEY); } catch { /* private mode */ }
+      if (!chosen && r.sources?.some((x) => x.id === "overture" && x.available)) setSrcState("overture");
+    }).catch(() => setSources([]));
+  }, []);
   useEffect(() => () => clearInterval(timer.current), []);
   useEffect(() => { setJob(null); setErr(null); }, [image?.image_id]);
   const setSrc = (v) => { setSrcState(v); try { localStorage.setItem(SRC_KEY, v); } catch { /* private mode */ } };
   const cur = sources.find((s) => s.id === src);
   const [installing, setInstalling] = useState(false);
+  const [saved, setSaved] = useState(null);             // the export job: progress, then group + version
+  useEffect(() => { setSaved(null); }, [image?.image_id, job?.job_id]);
+  // the samples (labels on this image) become a dataset version in the library, for Train
+  async function saveToLibrary() {
+    setErr(null);
+    try {
+      const { job_id } = await api.exportDataset({ image_id: image.image_id, task: "segment", tile: 640, overlap: 64, val_split: 0.2, neg_ratio: 0.1 });
+      setSaved({ status: "queued", progress: 0 });
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        const j = await api.exportDatasetStatus(job_id);
+        setSaved(j);
+        if (j.status === "completed") break;
+        if (j.status === "error" || j.status === "interrupted") throw new Error(j.error || "Stopped");
+      }
+    } catch (e) { setErr(e.detail || e.message); setSaved(null); }
+  }
   async function installDuck() {
     setInstalling(true); setErr(null);
     try {
@@ -91,8 +115,16 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
               {r && <li><IconBuilding /><span>Samples</span><b className="mono">{r.samples.toLocaleString("en-US")}</b></li>}
             </ul>
           )}
-          {r ? (
-            <button type="button" className="quiet-button ob-go" onClick={() => onTrain?.()}><IconTrain /> Train on {r.samples.toLocaleString("en-US")} buildings</button>
+          {r ? (saved?.status === "completed" ? (
+            <>
+              <p className="ob-saved mono">Saved · {saved.dataset_group} {saved.dataset_version}</p>
+              <button type="button" className="quiet-button ob-go" onClick={() => onTrain?.()}><IconTrain /> Train</button>
+            </>
+          ) : (
+            <button type="button" className="quiet-button ob-go" disabled={Boolean(saved)} onClick={saveToLibrary}>
+              <IconDatabase /> {saved ? `Saving… ${Math.round(saved.progress || 0)}%` : `Save ${r.samples.toLocaleString("en-US")} to library`}
+            </button>
+          )
           ) : (
             <button type="button" className="quiet-button ob-go" disabled={!image || busy || (cur && !cur.available)} onClick={samples}>
               <IconBuilding /> {busy ? `${STEPS[job.step] || "Working"}…` : "Make samples"}

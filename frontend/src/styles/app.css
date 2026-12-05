@@ -2722,3 +2722,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .engine-update .quiet-button { flex: none; }
 .engine-update-err { color: var(--error); font-size: var(--fs-12); }
 .ob-install { justify-self: start; font-size: var(--fs-12); }
+.ob-saved { margin: 0; font-size: var(--fs-12); color: var(--text-dim); }
