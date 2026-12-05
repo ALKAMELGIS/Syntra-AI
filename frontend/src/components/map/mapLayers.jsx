@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { api } from "../../api/client";
-import { TileLayer, GeoJSON, ImageOverlay, Rectangle, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { Pane, TileLayer, GeoJSON, ImageOverlay, Rectangle, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { getPref } from "../../lib/prefs.js";
 import { classesOf, styleFor } from "./symbology.js";
 
@@ -49,16 +49,19 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
   // The preview stays underneath at every zoom; tiles draw over it when they
   // are finer. A tile that is still loading shows the preview, never a hole,
   // and switching between the two never blanks the image.
+  // Both in one pane between the basemap (200) and the result layers (400):
+  // Leaflet puts an ImageOverlay in overlayPane and tiles in tilePane, so the
+  // preview sat ABOVE the sharp tiles and every drone image looked blurred.
   return (
-    <>
+    <Pane name="syntra-imagery" style={{ zIndex: 250 }}>
       <ImageOverlay key={`preview-${image.image_id}`} url={api.imagePreviewUrl(image.image_id)} bounds={ll}
-                    opacity={opacity} className="syntra-raster" zIndex={9} />
+                    opacity={opacity} className="syntra-raster" zIndex={1} pane="syntra-imagery" />
       {useTiles && (
         <TileLayer
           key={`tiles-${image.image_id}-${display?.bands?.join(",") || ""}-${display?.stretch || ""}`}
           url={api.imageTileUrl(image.image_id, display)}
           bounds={ll}
-          zIndex={10}
+          zIndex={2}
           maxZoom={MAX_ZOOM}
           maxNativeZoom={Math.min(MAX_ZOOM, nativeZoom ?? MAX_ZOOM)}
           // no requests mid-zoom (they are thrown away and look like flicker);
@@ -68,9 +71,10 @@ export function SourceImage({ image, bounds, opacity = 1, display = null }) {
           noWrap
           opacity={opacity}
           className="syntra-raster"
+          pane="syntra-imagery"
         />
       )}
-    </>
+    </Pane>
   );
 }
 

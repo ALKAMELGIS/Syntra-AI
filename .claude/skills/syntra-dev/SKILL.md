@@ -357,4 +357,9 @@ floors; model weights never go in git.
   use the file's overviews, or work the GSD out from the footprint and width.
 - Check a display bug on the user's real file (tile render time and bytes)
   before changing the renderer; the tiles are usually fine and the gate is wrong.
+- Mind Leaflet's panes: an ImageOverlay goes to overlayPane (z 400), a
+  TileLayer to tilePane (z 200), so a preview overlay hides sharp tiles whatever
+  their zIndex. Keep the image's preview and tiles in one pane
+  (`syntra-imagery`, z 250: above the basemap, below the result layers) and
+  check in the browser which element is on top.
 
