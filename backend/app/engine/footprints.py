@@ -224,8 +224,12 @@ def overture_release(get=_get) -> str:
     env = os.getenv("SYNTRA_OVERTURE_RELEASE")
     if env:
         return env
+    import re
     cat = json.loads(get(OVERTURE_STAC, timeout=30))
-    rels = sorted(l["href"].strip("./").split("/")[0] for l in cat.get("links", []) if l.get("rel") == "child")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", str(cat.get("latest", ""))):
+        return cat["latest"]
+    rels = sorted(m.group(0) for l in cat.get("links", []) if l.get("rel") == "child"
+                  for m in [re.search(r"\d{4}-\d{2}-\d{2}\.\d+", l.get("href", ""))] if m)
     if not rels:
         raise FootprintError("Couldn't find the latest Overture release. Set SYNTRA_OVERTURE_RELEASE")
     return rels[-1]

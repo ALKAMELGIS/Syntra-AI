@@ -246,3 +246,11 @@ def test_osm_moves_to_the_next_server_when_one_is_busy(tmp_path, monkeypatch):
     monkeypatch.setattr(fp, "OVERPASS", ["https://busy/api"])
     with pytest.raises(fp.FootprintError, match="busy"):
         fp.fetch("osm", [54.35, 24.44, 54.37, 24.46], tmp_path, get=get)
+
+
+def test_overture_release_from_the_catalog(monkeypatch):
+    monkeypatch.delenv("SYNTRA_OVERTURE_RELEASE", raising=False)
+    links = [{"rel": "child", "href": "https://stac.overturemaps.org/2026-10-21.0/catalog.json"},
+             {"rel": "child", "href": "https://stac.overturemaps.org/2026-11-18.0/catalog.json"}]
+    assert fp.overture_release(lambda u, timeout=30: json.dumps({"latest": "2026-11-18.0"}).encode()) == "2026-11-18.0"
+    assert fp.overture_release(lambda u, timeout=30: json.dumps({"links": links}).encode()) == "2026-11-18.0"
