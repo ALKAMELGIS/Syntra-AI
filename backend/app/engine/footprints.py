@@ -244,6 +244,10 @@ def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
         raise FootprintError("Overture needs DuckDB: Install it under Source") from exc
     w, s, e, n = bbox
     rel = overture_release(get)
+    import hashlib
+    hit = Path(cache) / "overture" / rel / (hashlib.sha1(json.dumps([round(v, 6) for v in bbox]).encode()).hexdigest()[:16] + ".json")
+    if hit.exists():                                     # the same box from this release: no second scan
+        return json.loads(hit.read_text(encoding="utf-8"))
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
     rows = con.execute(
@@ -254,6 +258,8 @@ def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
     for g, h, fl in rows:
         for ring in _outer_rings(json.loads(g)):
             out.append(_feature(ring, "overture", height_m=h, levels=fl))
+    hit.parent.mkdir(parents=True, exist_ok=True)
+    hit.write_text(json.dumps(out), encoding="utf-8")
     if progress:
         progress(1, 1)
     return out

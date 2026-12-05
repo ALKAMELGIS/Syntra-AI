@@ -934,5 +934,7 @@ Google or GitHub.
   version from them like hand-drawn labels.
 - Verified: `tests/test_footprints_offline.py` (fake sources, a run over a box,
   align recovers a known 12/8 px shift, SAM stand-in keeps 4, drops 1, flags 1,
-  reruns replace). Live download from each source: checked on the owner's PC
-  (see the commit), not in CI.
+  reruns replace). Live on the owner's PC (Tonga drone image, 2.85 km²): Overture
+  859 buildings in 58 s (then cached); Use as samples: 859 samples, shift 0.74 m
+  NW, 103 training areas (SAM not installed, so no snap). Microsoft has no data
+  for Tonga; overpass-api.de was at capacity (OSM falls back to other servers).
