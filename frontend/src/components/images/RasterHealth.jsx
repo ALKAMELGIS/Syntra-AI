@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import InfoNote from "../ui/InfoNote.jsx";
 import { IconCheck, IconPin } from "../ui/Icons.jsx";
 import { api } from "../../api/client.js";
+import { crsLabel } from "../../lib/crs.js";
 
 // The raster check as one small icon in the corner of the image box, coloured
 // by its result (ready / to review / error). Hovering or clicking it opens a
@@ -151,7 +152,7 @@ export default function RasterHealth({ health, optimizing = null, imageId = null
       </div>
 
       <dl className="raster-health-facts mono">
-        <dt>CRS</dt><dd title={health.crs_name || ""}>{health.crs || "none"}</dd>
+        <dt>CRS</dt><dd title={health.crs_name || health.crs || ""}>{health.crs ? crsLabel(health.crs) : "none"}</dd>
         <dt>GSD</dt><dd>{fmtGsd(health.gsd_m)}</dd>
         <dt>Data</dt><dd>{health.dtype} · {health.bands} band{health.bands > 1 ? "s" : ""}</dd>
         {health.rgb_bands && health.bands > 1 && (<><dt>RGB</dt><dd>{health.rgb_bands.join(" · ")}</dd></>)}

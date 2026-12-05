@@ -7,6 +7,7 @@ import { api, ENGINE_API, API_BASE } from "../../api/client.js";
 import { classColor, isArea, CHECK_AREA } from "../labels/AnnotationTool.jsx";
 import LabelTools from "../labels/LabelTools.jsx";
 import { IconChevronDown, IconClose, IconFolder, IconMap, IconUpload, IconImage } from "../ui/Icons.jsx";
+import { crsLabel } from "../../lib/crs.js";
 
 // Train your own model, beside the map, in five steps:
 //   Setup    where training runs: Hugging Face GPU, RunPod GPU or this computer (TrainSetup.jsx)
@@ -206,7 +207,7 @@ export default function TrainPanel({
               <div className="lt-image">
                 <span className="lt-image-name">
                   <b title={image.filename}>{image.filename}</b>
-                  <span className="mono">{image.health?.gsd_m ? `${Math.round(image.health.gsd_m * 100)} cm` : ""}{image.health?.crs ? ` · ${image.health.crs}` : ""}</span>
+                  <span className="mono lt-img-meta" title={image.health?.crs || ""}>{image.health?.gsd_m ? `${Math.round(image.health.gsd_m * 100)} cm` : ""}{image.health?.crs ? ` · ${crsLabel(image.health.crs)}` : ""}</span>
                 </span>
                 <button type="button" className="lt-change" onClick={() => setSrcMenu((v) => (v ? null : "menu"))} aria-expanded={!!srcMenu}>
                   Change <IconChevronDown />

@@ -2693,3 +2693,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .run-stats span { font-size: var(--fs-11); color: var(--text-muted); }
 .run-stats b { font-weight: 500; font-size: var(--fs-14); }
 .run-stats .run-unsure { color: var(--warn, #e0a33a); }
+.lt-img-meta { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

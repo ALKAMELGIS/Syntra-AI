@@ -363,3 +363,10 @@ floors; model weights never go in git.
   (`syntra-imagery`, z 250: above the basemap, below the result layers) and
   check in the browser which element is on top.
 
+## 10. Long values in panels
+
+- Never print a raw CRS WKT, path or id in a panel: drone software writes
+  compound WKT of 1,000+ characters that floods the layout. Show
+  `crsLabel(crs)` from `src/lib/crs.js` (EPSG code, else the name) and put the
+  full text in `title`. Any one-line readout gets `min-width: 0` plus ellipsis.
+

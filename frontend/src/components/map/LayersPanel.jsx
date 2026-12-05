@@ -7,6 +7,7 @@ import {
 import { LAYER_COLOURS, downloadGeojson, featuresBounds, fieldType, fieldsOf, unitOf } from "./layerUtils.js";
 import SymbologyPanel, { Legend } from "./SymbologyPanel.jsx";
 import { classesOf } from "./symbology.js";
+import { crsLabel } from "../../lib/crs.js";
 
 // Layers, beside the map toolbar (replaces Legend and the show/hide-all eye).
 // Results: one row per detection run, each with its own eye, colour, count and
@@ -215,7 +216,7 @@ function RasterProps({ image, imageLayer, onImageLayer, onBack, onClose }) {
           {image.width && (<><dt>Size</dt><dd className="mono">{image.width.toLocaleString("en-US")} × {image.height.toLocaleString("en-US")} px</dd></>)}
           {gsd && (<><dt>Resolution</dt><dd className="mono">{gsd < 1 ? `${Math.round(gsd * 100)} cm` : `${+gsd.toFixed(2)} m`}</dd></>)}
           {nBands > 0 && (<><dt>Bands</dt><dd className="mono">{nBands}{image.dtype ? ` · ${image.dtype}` : ""}</dd></>)}
-          {image.crs && (<><dt>CRS</dt><dd className="mono">{image.crs}</dd></>)}
+          {image.crs && (<><dt>CRS</dt><dd className="mono" title={image.crs}>{crsLabel(image.crs)}</dd></>)}
           {image.area_km2 && (<><dt>Area</dt><dd className="mono">{fmtAreaKm2(image.area_km2, 0)}</dd></>)}
           {b && (<><dt>Extent</dt><dd className="mono">{b.west.toFixed(4)} – {b.east.toFixed(4)} E<br />{b.south.toFixed(4)} – {b.north.toFixed(4)} N</dd></>)}
         </dl>
