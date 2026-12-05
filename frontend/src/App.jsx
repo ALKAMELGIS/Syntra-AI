@@ -171,6 +171,7 @@ export default function App({ user = null, onSignOut = null }) {
     let next = 0;
     return (modelId) => {
       if (modelId === "vegetation_index") return "#4cc38a";   // vegetation is always green
+      if (modelId?.startsWith("footprints_")) return "#6ea8fe";  // open buildings are always blue
       if (!(modelId in assigned)) {
         assigned[modelId] = PALETTE[next % PALETTE.length];
         next += 1;
@@ -237,6 +238,15 @@ export default function App({ user = null, onSignOut = null }) {
     }
   }
 
+  // Buildings from open data over a drawn area: a result with no image under it
+  async function handleRunArea(modelId, bbox) {
+    setMobilePane("map");
+    const key = `area:${modelId}`;
+    const started = await api.startPrediction({ model_id: modelId, bbox });
+    setJobs((prev) => ({ ...prev, [key]: { ...started, tiles_processed: 0, model_id: modelId, image_id: null, image_name: "Area", bbox: started.bbox } }));
+    setAnalysisOpen(true);
+  }
+
   async function handleExport(format) {
     const completed = Object.values(jobs).filter((j) => j.status === "completed");
     for (const j of completed) {
@@ -265,11 +275,17 @@ export default function App({ user = null, onSignOut = null }) {
     }
   }, [image?.image_id]);  
 
-  // training labels for the current image
+  // training labels for the current image (again when samples were written on the server)
+  const [labelsTick, setLabelsTick] = useState(0);
+  useEffect(() => {
+    const again = () => setLabelsTick((n) => n + 1);
+    window.addEventListener("syntra:labels-reload", again);
+    return () => window.removeEventListener("syntra:labels-reload", again);
+  }, []);
   useEffect(() => {
     if (!image?.image_id) { setAnnotations([]); return; }
     api.listAnnotations(image.image_id).then((r) => setAnnotations(r.annotations || [])).catch(() => setAnnotations([]));
-  }, [image?.image_id]);
+  }, [image?.image_id, labelsTick]);
   const trainClasses = [...new Set([...annotations.map((a) => a.class_name), ...extraClasses])].filter((c) => !c.startsWith("__"));
   useEffect(() => {
     if (!activeClass && trainClasses.length) setActiveClass(trainClasses[0]);
@@ -511,7 +527,7 @@ export default function App({ user = null, onSignOut = null }) {
   const shownCount = (key) => filtered[key]?.features?.length;
 
   const mapLayers = Object.entries(jobs)
-    .filter(([key, job]) => geojsonByKey[key] && job.image_id === imageId)   // only the image on the map
+    .filter(([key, job]) => geojsonByKey[key] && (job.image_id === imageId || (!job.image_id && job.bbox)))   // the image on the map, and drawn areas
     .map(([key, job]) => ({
       key,
       version: minScore,
@@ -556,6 +572,7 @@ export default function App({ user = null, onSignOut = null }) {
             image={image}
             onImageUploaded={setImage}
             onRun={handleRun}
+            onRunArea={handleRunArea}
             running={running}
             hasAoi={!!aoi}
             aoi={aoi}

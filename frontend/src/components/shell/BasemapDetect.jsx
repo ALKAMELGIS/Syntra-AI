@@ -22,7 +22,7 @@ function km2(b) {
   return (b[2] - b[0]) * k * (b[3] - b[1]) * 111.32;
 }
 
-export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }) {
+export default function BasemapDetect({ aoi, models, onImage, onRun, onRunArea, onUseFile }) {
   const [srcs, setSrcs] = useState(null);
   const [url, setUrlState] = useState(() => { try { return localStorage.getItem(URL_KEY) || ""; } catch { return ""; } });
   const [model, setModel] = useState(null);
@@ -41,10 +41,18 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }
   const box = useMemo(() => bboxOf(aoi), [aoi]);
   const org = srcs?.sources.find((s) => s.id === "org");
   const useUrl = srcs && !org;             // no organisation imagery on the engine: paste a service once
-  const ready = box && model && srcs && (org ? true : url.trim());
+  const openData = model?.startsWith("footprints_");      // buildings from open data: no imagery needed
+  const ready = box && model && (openData || (srcs && (org ? true : url.trim())));
 
   async function run() {
-    setErr(null); setBusy("Getting the imagery…");
+    setErr(null);
+    if (openData) {
+      setBusy("Getting buildings…");
+      try { await onRunArea(model, box); } catch (e) { setErr(e.detail || e.message); }
+      setBusy(null);
+      return;
+    }
+    setBusy("Getting the imagery…");
     try {
       const img = await api.fromBasemap(useUrl ? { source: "custom", url, bbox: box } : { source: "org", bbox: box });
       onImage(img);
@@ -60,7 +68,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }
         <button type="button" className="quiet-button bm-draw" onClick={() => window.dispatchEvent(new CustomEvent("syntra:draw", { detail: "rect" }))}>
           <IconRectangle /> {box ? "Redraw area" : "Draw area"}
         </button>
-        {box && <span className="mono train-dim">{fmtAreaKm2(km2(box), 2)}</span>}
+        {box && <span className={`mono ${openData && km2(box) > 200 ? "train-warn" : "train-dim"}`}>{fmtAreaKm2(km2(box), 2)}{openData ? " / 200" : ""}</span>}
       </div>
       <label className="bm-field"><span>Find</span>
         <select className="train-select" value={model || ""} onChange={(e) => setModel(e.target.value)}>
@@ -68,7 +76,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }
           {runnable.map((m) => <option key={m.model_id} value={m.model_id}>{m.name}</option>)}
         </select>
       </label>
-      {useUrl && (
+      {useUrl && !openData && (
         <label className="bm-field"><span>Imagery</span>
           <input className="train-input mono" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false}
                  placeholder="Imagery service you may use (…/MapServer)" aria-label="Imagery service" />
@@ -79,7 +87,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onUseFile }
         {busy || <><IconPlay /> Run</>}
       </button>
       {err && <p className="train-error">{err}</p>}
-      {(useUrl || err) && (
+      {(useUrl || err) && !openData && (
         <button type="button" className="link-button bm-file" onClick={onUseFile}>
           <IconUpload /> Run on a GeoTIFF of this area
         </button>

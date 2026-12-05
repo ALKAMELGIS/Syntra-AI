@@ -1,0 +1,92 @@
+// Buildings from open data on the image: Download (a Run, so it lands in Analysis)
+// or Use as samples (aligned, snapped with SAM, cleaned, written as labels of class
+// "building" with training areas, ready for Train).
+import React, { useEffect, useRef, useState } from "react";
+import { api } from "../../api/client.js";
+import { IconBuilding, IconDownload, IconMove, IconWand, IconFilter, IconInfo, IconTrain } from "../ui/Icons.jsx";
+
+const SRC_KEY = "syntra_footprints_source";
+const STEPS = { queued: "Starting", footprints: "Getting buildings", align: "Aligning", snap: "Snapping with SAM", done: "Done" };
+
+function addPreview(res) {
+  const by = (st) => ({ type: "FeatureCollection", features: (res?.preview?.features || []).filter((f) => f.properties.status === st) });
+  window.dispatchEvent(new CustomEvent("syntra:add-layer", { detail: { key: "fp:unsure", name: "Unsure", color: "#e0a43a", geojson: by("unsure") } }));
+  window.dispatchEvent(new CustomEvent("syntra:add-layer", { detail: { key: "fp:dropped", name: "Dropped", color: "#e5484d", geojson: by("dropped") } }));
+}
+
+export default function OpenBuildings({ image, onRun, onTrain, running }) {
+  const [sources, setSources] = useState([]);
+  const [src, setSrcState] = useState(() => { try { return localStorage.getItem(SRC_KEY) || "microsoft"; } catch { return "microsoft"; } });
+  const [use, setUse] = useState("download");
+  const [job, setJob] = useState(null);
+  const [err, setErr] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => { api.footprintSources().then((r) => setSources(r.sources || [])).catch(() => setSources([])); }, []);
+  useEffect(() => () => clearInterval(timer.current), []);
+  useEffect(() => { setJob(null); setErr(null); }, [image?.image_id]);
+  const setSrc = (v) => { setSrcState(v); try { localStorage.setItem(SRC_KEY, v); } catch { /* private mode */ } };
+  const cur = sources.find((s) => s.id === src);
+  const busy = job && !["completed", "error", "interrupted"].includes(job.status);
+
+  async function samples() {
+    setErr(null); setJob({ status: "queued", step: "queued" });
+    try {
+      const { job_id } = await api.startFootprintSamples({ image_id: image.image_id, source: src });
+      clearInterval(timer.current);
+      timer.current = setInterval(async () => {
+        try {
+          const j = await api.footprintSamplesStatus(job_id);
+          setJob(j);
+          if (j.status === "completed") { clearInterval(timer.current); addPreview(j.result); window.dispatchEvent(new Event("syntra:labels-reload")); }
+          if (j.status === "error" || j.status === "interrupted") { clearInterval(timer.current); setErr(j.error || "Stopped"); }
+        } catch (e) { clearInterval(timer.current); setErr(e.message); setJob(null); }
+      }, 1000);
+    } catch (e) { setErr(e.status === 404 ? "Engine out of date · close the Syntra windows and run start-local.bat" : e.detail || e.message); setJob(null); }
+  }
+
+  const r = job?.status === "completed" ? job.result : null;
+  return (
+    <section className="ob">
+      <p className="section-title section-title-icon"><IconBuilding /> Buildings · open data</p>
+      <label className="bm-field"><span>Source</span>
+        <select className="train-select" value={src} onChange={(e) => { setSrc(e.target.value); setJob(null); }}>
+          {(sources.length ? sources : [{ id: "microsoft", name: "Microsoft", available: true }]).map((s) => (
+            <option key={s.id} value={s.id} disabled={!s.available}>{s.name}{s.available ? "" : " · needs DuckDB"}</option>
+          ))}
+        </select>
+      </label>
+      <div className="source-mode-tabs ob-tabs">
+        <button type="button" className={`source-mode-tab ${use === "download" ? "active" : ""}`} onClick={() => setUse("download")}>Download</button>
+        <button type="button" className={`source-mode-tab ${use === "samples" ? "active" : ""}`} onClick={() => setUse("samples")}>Use as samples</button>
+      </div>
+      {use === "download" ? (
+        <button type="button" className="quiet-button ob-go" disabled={!image || running} onClick={() => onRun([image], [`footprints_${src}`])}>
+          <IconDownload /> Get buildings
+        </button>
+      ) : (
+        <>
+          {(busy || r) && (
+            <ul className="ob-steps">
+              <li><IconBuilding /><span>Footprints</span><b className="mono">{job.footprints ?? r?.footprints ?? "…"}</b></li>
+              <li><IconMove /><span>Align</span><b className="mono">{r ? (r.shift_m ? `${r.shift_m} m ${r.shift_dir}` : "0 m") : job.step === "align" ? "…" : ""}</b></li>
+              <li><IconWand /><span>Snap SAM</span><b className="mono">{r ? (r.snapped ? r.samples.toLocaleString("en-US") : "Not installed") : job.step === "snap" ? `${Math.round((job.step_progress || 0) * 100)}%` : ""}</b></li>
+              {r && <li><IconFilter /><span>Dropped</span><b className="mono">{r.dropped}</b></li>}
+              {r && <li><IconInfo /><span>Unsure</span><b className={`mono ${r.unsure ? "train-warn" : ""}`}>{r.unsure}</b></li>}
+              {r && <li><IconBuilding /><span>Samples</span><b className="mono">{r.samples.toLocaleString("en-US")}</b></li>}
+            </ul>
+          )}
+          {r ? (
+            <button type="button" className="quiet-button ob-go" onClick={() => onTrain?.()}><IconTrain /> Train on {r.samples.toLocaleString("en-US")} buildings</button>
+          ) : (
+            <button type="button" className="quiet-button ob-go" disabled={!image || busy || (cur && !cur.available)} onClick={samples}>
+              <IconBuilding /> {busy ? `${STEPS[job.step] || "Working"}…` : "Make samples"}
+            </button>
+          )}
+          {r && <p className="ob-licence mono" title={r.attribution}>{r.licence} · {cur?.name || src}</p>}
+        </>
+      )}
+      {cur && !cur.available && <p className="bm-note">Overture: pip install duckdb on the engine</p>}
+      {err && <p className="train-error">{String(err)}</p>}
+    </section>
+  );
+}

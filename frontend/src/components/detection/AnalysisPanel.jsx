@@ -53,8 +53,12 @@ function useRunStats(job) {
       const fs = fc.features || [];
       const sizes = fs.map(featureSize).filter((v) => v != null && Number.isFinite(v)).sort((a, b) => a - b);
       const score = (f) => f.properties?.confidence ?? f.properties?.score;
+      const areas = fs.map((f) => f.properties?.area_m2).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
       const st = {
         n: fs.length,
+        medianArea: areas.length ? areas[Math.floor(areas.length / 2)] : null,
+        totalArea: areas.reduce((a, b) => a + b, 0),
+        licence: fc.licence || null,
         perHa: job.area_km2 ? fs.length / (job.area_km2 * 100) : null,
         size: sizes.length ? sizes[Math.floor(sizes.length / 2)] : null,
         unsure: fs.filter((f) => score(f) != null && score(f) < UNSURE).length,
@@ -114,10 +118,16 @@ function JobRow({ entry, color, shown, onReview }) {
         <div className="run-stats">
           <div><span>Count</span><b className="mono">{stats.n.toLocaleString("en-US")}</b></div>
           <div><span>Per hectare</span><b className="mono">{stats.perHa == null ? "–" : stats.perHa < 10 ? stats.perHa.toFixed(1) : Math.round(stats.perHa)}</b></div>
-          <div><span>Size</span><b className="mono">{stats.size == null ? "–" : `${stats.size.toFixed(1)} m`}</b></div>
-          <div><span>Unsure</span><b className={`mono ${stats.unsure ? "run-unsure" : ""}`}>{stats.unsure}</b></div>
+          {job.model_id?.startsWith("footprints_") ? <>
+            <div><span>Median</span><b className="mono">{stats.medianArea == null ? "–" : `${Math.round(stats.medianArea)} m²`}</b></div>
+            <div><span>Roof area</span><b className="mono">{stats.totalArea >= 1e5 ? `${(stats.totalArea / 1e6).toFixed(2)} km²` : `${(stats.totalArea / 1e4).toFixed(1)} ha`}</b></div>
+          </> : <>
+            <div><span>Size</span><b className="mono">{stats.size == null ? "–" : `${stats.size.toFixed(1)} m`}</b></div>
+            <div><span>Unsure</span><b className={`mono ${stats.unsure ? "run-unsure" : ""}`}>{stats.unsure}</b></div>
+          </>}
         </div>
       )}
+      {stats?.licence && <p className="analysis-licence mono">{stats.licence}</p>}
       {running && (
         <div className="progress-bar analysis-progress">
           <div

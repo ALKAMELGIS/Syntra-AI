@@ -54,6 +54,8 @@ def build_model(model_id: str, version: str | None = None) -> DetectionModel:
         from app.models.aerial_obb_detector import AerialObbDetector
         return AerialObbDetector(metadata)
 
+    if model_id.startswith("footprints_"):
+        raise KeyError(f"{model_id} downloads open building footprints (app.engine.footprints); it is not a tile detector.")
     if model_id == "vegetation_index":
         raise KeyError("vegetation_index is a spectral-index analysis run by app.engine.vegetation, not a tile detector.")
 

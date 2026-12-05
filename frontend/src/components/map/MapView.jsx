@@ -190,6 +190,21 @@ export default function MapView({
   };
   const zoomNow = view?.zoom ?? null;
   const inRange = (l) => zoomNow == null || ((l.minZoom == null || zoomNow >= l.minZoom) && (l.maxZoom == null || zoomNow <= l.maxZoom));
+  // a layer handed over by another panel (e.g. footprints left out of the samples): replaced by key
+  useEffect(() => {
+    const add = (e) => {
+      const d = e.detail || {};
+      if (!d.key || !d.geojson) return;
+      setAdded((a) => {
+        const rest = a.filter((x) => x.key !== d.key);
+        if (!d.geojson.features?.length) return rest;
+        return [...rest, { key: d.key, name: d.name, color: d.color, geojson: d.geojson, value: String(d.geojson.features.length),
+                           version: Date.now(), modelId: null, imageName: null, ranAt: null }];
+      });
+    };
+    window.addEventListener("syntra:add-layer", add);
+    return () => window.removeEventListener("syntra:add-layer", add);
+  }, []);
   async function addFile(file) {
     const r = await api.vectorRead(file);
     const n = added.length;

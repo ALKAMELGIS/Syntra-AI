@@ -256,3 +256,6 @@ export const IconCrosshair = (p) => (
 export const IconWand = (p) => (
   <svg {...base} {...p}><path d="m4 20 11-11M14 4v2M19 9h2M17.5 6.5 19 5M9 4l.5 1.5M19 14l1.5.5" /><path d="m13 8 3 3" /></svg>
 );
+export const IconBuilding = (p) => (
+  <svg {...base} {...p}><path d="M4 20V8l7-4v16M11 20h9V10l-9-2" /><path d="M7 10v.01M7 13v.01M7 16v.01M14 13h3M14 16h3M3 20h18" /></svg>
+);

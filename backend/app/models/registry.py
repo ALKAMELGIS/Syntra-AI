@@ -72,6 +72,28 @@ CATALOG: dict[str, ModelMetadata] = {
             "until a labeled vegetation dataset is available."
         ),
     ),
+    **{f"footprints_{k}": ModelMetadata(
+        model_id=f"footprints_{k}",
+        name=f"Buildings · {n}",
+        model_type="footprints",
+        version="open-data",
+        supported_gsd=GsdRange(0.01, 100.0),
+        supported_image_sources=["satellite", "drone", "area"],
+        supported_formats=["GeoTIFF", "COG"],
+        status=ModelStatus.READY,
+        hardware_compatibility=["cpu"],
+        default_confidence_threshold=0.0,
+        class_names={0: "building"},
+        notes=note,
+    ) for k, n, note in (
+        ("microsoft", "Microsoft", "Open building footprints, downloaded, not detected: Microsoft Global ML Building "
+         "Footprints (CDLA-Permissive-2.0, may be used to train models). Traced on older imagery, so new buildings "
+         "can be missing and outlines a few metres off."),
+        ("osm", "OpenStreetMap", "Open building footprints, downloaded, not detected: OpenStreetMap as mapped now "
+         "(ODbL-1.0, share-alike). Coverage depends on local mappers."),
+        ("overture", "Overture", "Open building footprints, downloaded, not detected: Overture Maps buildings, "
+         "OSM, Microsoft, Google and Esri merged (ODbL-1.0). Needs DuckDB on the engine."),
+    )},
     "vegetation_index": ModelMetadata(
         model_id="vegetation_index",
         name="Vegetation",

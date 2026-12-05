@@ -45,6 +45,7 @@ class PredictRequest(BaseModel):
     index_bands: list[int] | None = None  # vegetation: [red, nir] for NDVI or [red, green, blue] for VARI
     index_threshold: float | None = None  # vegetation: index value above which a pixel counts as vegetation
     match_gsd: bool = True                # read tiles at the scale the model was trained at, when known
+    bbox: list[float] | None = None       # open footprints only: [west, south, east, north] with no image
 
 
 def _run_job(job_id: str, req: PredictRequest):
@@ -53,6 +54,9 @@ def _run_job(job_id: str, req: PredictRequest):
     try:
         if req.model_id in INDEX_MODELS:
             _run_index_job(job_id, req)
+            return
+        if req.model_id in FOOTPRINT_MODELS:
+            _run_footprints_job(job_id, req)
             return
         from app.models.packs import pack_for_model
         pack = pack_for_model(req.model_id)
@@ -147,6 +151,54 @@ def _count_aoi_tiles(path: str, aoi, tile: int, overlap: float) -> int:
 
 
 INDEX_MODELS = {"vegetation_index"}
+FOOTPRINT_MODELS = {"footprints_microsoft", "footprints_osm", "footprints_overture"}
+
+
+def _run_footprints_job(job_id: str, req: PredictRequest) -> None:
+    """Open building footprints over the box (an image's extent or a drawn area): downloaded, not detected."""
+    from app.api.footprints import cache_dir
+    from app.engine.footprints import run_footprints
+
+    jobs = get_store()
+    result = run_footprints(req.model_id, req.bbox, settings.RESULTS_DIR / job_id, cache_dir(),
+                            progress=lambda d, t: jobs.update(job_id, tiles_processed=d, tiles_total=t))
+    jobs.update(job_id, status="completed", result=result, eta_seconds=0)
+    record_run(settings.DATA_DIR, req.model_id, status="completed", tiles_processed=1,
+               detection_count=result["final_detection_count"], duration_seconds=result["duration_seconds"], device="none")
+
+
+def _start_footprints(req: PredictRequest, background_tasks: BackgroundTasks, request: Request) -> dict:
+    import uuid as _uuid
+
+    from app.api.footprints import image_bbox
+    from app.engine.footprints import FootprintError, bbox_km2, check_bbox
+
+    name = "Area"
+    if req.image_id:
+        from app.core.auth import can_see_any
+        e = find_entry_by_image_id(settings.UPLOAD_DIR, req.image_id)
+        if e is None or not can_see_any(request, e.get("owners")):
+            raise HTTPException(status_code=404, detail="Unknown image")
+        if not e.get("bounds_wgs84"):
+            raise HTTPException(status_code=409, detail="This image has no coordinates yet")
+        bbox, name = image_bbox(e), _display_name(e["path"])
+    elif req.bbox:
+        bbox = req.bbox
+    else:
+        raise HTTPException(status_code=400, detail="Give an image or draw an area")
+    try:
+        bbox = check_bbox(bbox)
+    except FootprintError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    job_id = str(_uuid.uuid4())
+    area = bbox_km2(bbox)
+    get_store().create(
+        KIND, job_id=job_id, model_id=req.model_id, image_id=req.image_id, model_version=None,
+        image_name=name, tiles_processed=0, has_aoi=not req.image_id, area_km2=round(area, 2), bbox=bbox,
+        credits_charged=0,
+    )
+    background_tasks.add_task(_run_job, job_id, req.model_copy(update={"bbox": bbox}))
+    return {"job_id": job_id, "status": "queued", "bbox": bbox}
 
 
 def _run_index_job(job_id: str, req: PredictRequest) -> None:
@@ -348,6 +400,8 @@ def start_prediction(req: PredictRequest, background_tasks: BackgroundTasks, req
                 f"Refusing to generate fake detections. Details: {meta.notes}"
             ),
         )
+    if req.model_id in FOOTPRINT_MODELS:
+        return _start_footprints(req, background_tasks, request)
     if req.image_id:                              # a user runs only on their own images
         from app.core.auth import can_see_any
         e = find_entry_by_image_id(settings.UPLOAD_DIR, req.image_id)

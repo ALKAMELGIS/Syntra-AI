@@ -376,3 +376,26 @@ floors; model weights never go in git.
 - A list of user items (images, models, datasets) must tell same-named items
   apart (date, size or version), never show two identical rows.
 
+
+## 11. Open building footprints
+
+- Buildings from open datasets (`app/engine/footprints.py`: Microsoft,
+  OpenStreetMap, Overture) are *downloaded, not detected*. They run as
+  `footprints_<source>` entries in the catalog (`model_type: "footprints"`),
+  through `POST /api/predict` with an image (its extent) or a `bbox` (a drawn
+  area, max 200 km²), so they land in Analysis like any result. Never clip a
+  building to the box. Every result and manifest carries the source's licence
+  and attribution; keep it in exports.
+- A new source is a `fetch_<id>(bbox, cache, get, progress)` returning WGS84
+  Polygon features with `class_name: "building"` and its row in `SOURCES`.
+  Cache downloads under `data/cache/footprints`; tests pass a fake `get`, never
+  the network.
+- Footprints become training samples only through `POST /api/footprints/samples`
+  (`app/training/footprint_samples.py`): one global align, SAM snap when
+  installed, clean by IoU (sample / unsure / dropped), training areas only
+  where every footprint was kept (so a building missing from the data is never
+  taught as ground). They are written as labels with `tool: "footprints"` and a
+  rerun replaces only those; hand-drawn labels stay.
+- Samples go only on the user's own imagery. The source's licence must allow
+  training (Microsoft CDLA-Permissive-2.0 does; ODbL ones carry share-alike, so
+  say so). Never pair footprints with Esri or Google basemap tiles.

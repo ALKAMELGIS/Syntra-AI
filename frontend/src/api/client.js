@@ -5,7 +5,7 @@
 const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 export const API_BASE = BASE;
 // the engine level this interface needs (backend/app/main.py API_LEVEL); lower = an engine started before an update
-export const ENGINE_API = 6;
+export const ENGINE_API = 7;
 
 // Optional shared API key (matches SYNTRA_API_KEY on the backend). Set
 // VITE_API_KEY in frontend/.env for builds that talk to a protected server.
@@ -292,6 +292,9 @@ export const api = {
   listJobs: (kind, limit = 20, imageId = null) =>
     request(`${BASE}/jobs?kind=${kind}&limit=${limit}${imageId ? `&image_id=${encodeURIComponent(imageId)}` : ""}`).then(handle),
   hideJob: (jobId) => request(`${BASE}/jobs/${jobId}/hide`, { method: "POST" }).then(handle),
+  footprintSources: () => request(`${BASE}/footprints/sources`).then(handle),
+  startFootprintSamples: (body) => request(`${BASE}/footprints/samples`, json(body)).then(handle),
+  footprintSamplesStatus: (jobId) => request(`${BASE}/footprints/samples/${jobId}`).then(handle),
   jobStatus: (jobId) => request(`${BASE}/predict/${jobId}`).then(handle),
   getReview: (jobId, modelId) => request(`${BASE}/results/${jobId}/${modelId}/review`).then(handle),
   putReview: (jobId, modelId, changes) => request(`${BASE}/results/${jobId}/${modelId}/review`,

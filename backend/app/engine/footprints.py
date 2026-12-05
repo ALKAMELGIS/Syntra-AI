@@ -1,0 +1,278 @@
+"""Building footprints from open datasets, for an area or an image's extent.
+
+No detection: the outlines come from published datasets, each written with its
+licence so an export carries it.
+
+  microsoft  Global ML Building Footprints. One gzipped GeoJSON-lines file per
+             zoom-9 Web Mercator tile, listed in dataset-links.csv. Each building
+             has a confidence and, where known, a height. CDLA-Permissive-2.0,
+             which allows training models on it.
+  osm        OpenStreetMap through the Overpass API, as mapped right now. ODbL.
+  overture   Overture Maps buildings (OSM, Microsoft, Google, Esri merged),
+             read with DuckDB from the GeoParquet release. ODbL.
+
+Downloaded files are kept in data/cache/footprints, so a second run over the
+same place is offline. Buildings are never clipped: one touching the area comes
+whole, as in terra-lab's footprint tool this follows.
+"""
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import math
+import os
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+MAX_KM2 = 200.0
+MAX_BUILDINGS = 150_000
+UA = {"User-Agent": "Syntra-AI (building footprints)"}
+
+MS_LINKS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv"
+OVERPASS = os.getenv("SYNTRA_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+OVERTURE_STAC = "https://stac.overturemaps.org/catalog.json"
+
+SOURCES = {
+    "microsoft": {"name": "Microsoft", "licence": "CDLA-Permissive-2.0",
+                  "attribution": "Microsoft Global ML Building Footprints", "train_ok": True},
+    "osm": {"name": "OpenStreetMap", "licence": "ODbL-1.0",
+            "attribution": "© OpenStreetMap contributors", "train_ok": True},
+    "overture": {"name": "Overture", "licence": "ODbL-1.0",
+                 "attribution": "© OpenStreetMap contributors, Overture Maps Foundation", "train_ok": True},
+}
+MODEL_SOURCE = {"footprints_microsoft": "microsoft", "footprints_osm": "osm", "footprints_overture": "overture"}
+
+
+class FootprintError(RuntimeError):
+    pass
+
+
+# ------------------------------------------------------------------ geometry
+def bbox_km2(bbox) -> float:
+    w, s, e, n = bbox
+    k = 111.32 * math.cos(math.radians((s + n) / 2))
+    return abs(e - w) * k * abs(n - s) * 111.32
+
+
+def check_bbox(bbox) -> list[float]:
+    w, s, e, n = (float(v) for v in bbox)
+    if not (-180 <= w < e <= 180 and -85 <= s < n <= 85):
+        raise FootprintError("The area is not a valid lon/lat box (it may cross the antimeridian)")
+    km2 = bbox_km2((w, s, e, n))
+    if km2 > MAX_KM2:
+        raise FootprintError(f"The area is {km2:.0f} km². Draw one up to {MAX_KM2:.0f} km²")
+    return [w, s, e, n]
+
+
+def _ring_bbox(ring):
+    xs = [p[0] for p in ring]
+    ys = [p[1] for p in ring]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _touches(ring, bbox) -> bool:
+    x0, y0, x1, y1 = _ring_bbox(ring)
+    return not (x1 < bbox[0] or x0 > bbox[2] or y1 < bbox[1] or y0 > bbox[3])
+
+
+def _outer_rings(geom: dict) -> list:
+    if not geom:
+        return []
+    if geom.get("type") == "Polygon":
+        return [geom["coordinates"]]
+    if geom.get("type") == "MultiPolygon":
+        return list(geom["coordinates"])
+    return []
+
+
+def quadkeys(bbox, z: int = 9) -> list[str]:
+    """Zoom-z Web Mercator quadkeys of the tiles that cover the box."""
+    def tile(lon, lat):
+        n = 2 ** z
+        x = int((lon + 180) / 360 * n)
+        la = math.radians(max(-85.05, min(85.05, lat)))
+        y = int((1 - math.log(math.tan(la) + 1 / math.cos(la)) / math.pi) / 2 * n)
+        return min(n - 1, max(0, x)), min(n - 1, max(0, y))
+
+    x0, y1 = tile(bbox[0], bbox[1])
+    x1, y0 = tile(bbox[2], bbox[3])
+    out = []
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            q = ""
+            for i in range(z, 0, -1):
+                m = 1 << (i - 1)
+                q += str((1 if x & m else 0) + (2 if y & m else 0))
+            out.append(q)
+    return out
+
+
+# ------------------------------------------------------------------ download
+def _get(url: str, timeout: float = 120, data: bytes | None = None) -> bytes:
+    req = urllib.request.Request(url, data=data, headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:   # noqa: S310 - fixed https sources
+            return r.read()
+    except OSError as exc:
+        host = urllib.parse.urlparse(url).netloc
+        raise FootprintError(f"{host} didn't answer from this computer ({exc}). Check the internet connection") from exc
+
+
+def _cached(cache: Path, name: str, url: str, max_age_days: float | None = None, get=_get) -> bytes:
+    p = cache / name
+    if p.exists() and (max_age_days is None or time.time() - p.stat().st_mtime < max_age_days * 86400):
+        return p.read_bytes()
+    body = get(url)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".part")
+    tmp.write_bytes(body)
+    tmp.replace(p)
+    return body
+
+
+# ------------------------------------------------------------------ sources
+def fetch_microsoft(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
+    links = _cached(cache / "microsoft", "dataset-links.csv", MS_LINKS, max_age_days=30, get=get).decode("utf-8")
+    want = set(quadkeys(bbox))
+    rows = []
+    header = None
+    for line in links.splitlines():
+        cols = line.split(",")
+        if header is None:
+            header = [c.strip() for c in cols]
+            continue
+        rec = dict(zip(header, cols))
+        if rec.get("QuadKey", "").strip() in want:
+            rows.append(rec)
+    if not rows:
+        raise FootprintError("Microsoft has no buildings for this place")
+    out = []
+    for i, rec in enumerate(rows):
+        name = f"{rec['Location'].strip()}_{rec['QuadKey'].strip()}.csv.gz".replace("/", "_")
+        raw = gzip.decompress(_cached(cache / "microsoft", name, rec["Url"].strip(), get=get))
+        for line in io.StringIO(raw.decode("utf-8")):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                f = json.loads(line)
+            except ValueError:
+                continue
+            p = f.get("properties") or {}
+            for ring in _outer_rings(f.get("geometry")):
+                if ring and _touches(ring[0], bbox):
+                    conf = p.get("confidence")
+                    h = p.get("height")
+                    out.append(_feature(ring, "microsoft",
+                                        score=conf if isinstance(conf, (int, float)) and conf >= 0 else None,
+                                        height_m=h if isinstance(h, (int, float)) and h > 0 else None))
+                    if len(out) > MAX_BUILDINGS:
+                        raise FootprintError(f"More than {MAX_BUILDINGS:,} buildings here. Draw a smaller area")
+        if progress:
+            progress(i + 1, len(rows))
+    return out
+
+
+def fetch_osm(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
+    w, s, e, n = bbox
+    q = (f"[out:json][timeout:180];(way[\"building\"]({s},{w},{n},{e});"
+         f"relation[\"building\"][\"type\"=\"multipolygon\"]({s},{w},{n},{e}););out geom;")
+    body = get(OVERPASS, data=urllib.parse.urlencode({"data": q}).encode())
+    try:
+        d = json.loads(body)
+    except ValueError as exc:
+        raise FootprintError("OpenStreetMap is busy. Try again in a minute") from exc
+    out = []
+    for el in d.get("elements", []):
+        tags = el.get("tags") or {}
+        ways = [el.get("geometry")] if el.get("type") == "way" else \
+            [m.get("geometry") for m in el.get("members", []) if m.get("role") == "outer"]
+        for g in ways:
+            if not g or len(g) < 4:
+                continue
+            ring = [[p["lon"], p["lat"]] for p in g]
+            if ring[0] != ring[-1]:
+                ring.append(ring[0])
+            lv = tags.get("building:levels")
+            out.append(_feature([ring], "osm", osm_id=f"{el['type']}/{el['id']}", building=tags.get("building"),
+                                levels=int(lv) if str(lv).isdigit() else None))
+    if progress:
+        progress(1, 1)
+    return out
+
+
+def overture_release(get=_get) -> str:
+    env = os.getenv("SYNTRA_OVERTURE_RELEASE")
+    if env:
+        return env
+    cat = json.loads(get(OVERTURE_STAC, timeout=30))
+    rels = sorted(l["href"].strip("./").split("/")[0] for l in cat.get("links", []) if l.get("rel") == "child")
+    if not rels:
+        raise FootprintError("Couldn't find the latest Overture release. Set SYNTRA_OVERTURE_RELEASE")
+    return rels[-1]
+
+
+def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
+    try:
+        import duckdb
+    except ImportError as exc:
+        raise FootprintError("Overture needs DuckDB on the engine: pip install duckdb. Or use Microsoft") from exc
+    w, s, e, n = bbox
+    rel = overture_release(get)
+    con = duckdb.connect()
+    con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
+    rows = con.execute(
+        f"SELECT ST_AsGeoJSON(geometry), height, num_floors FROM read_parquet("
+        f"'s3://overturemaps-us-west-2/release/{rel}/theme=buildings/type=building/*', hive_partitioning=1) "
+        "WHERE bbox.xmin <= ? AND bbox.xmax >= ? AND bbox.ymin <= ? AND bbox.ymax >= ?", [e, w, n, s]).fetchall()
+    out = []
+    for g, h, fl in rows:
+        for ring in _outer_rings(json.loads(g)):
+            out.append(_feature(ring, "overture", height_m=h, levels=fl))
+    if progress:
+        progress(1, 1)
+    return out
+
+
+FETCH = {"microsoft": fetch_microsoft, "osm": fetch_osm, "overture": fetch_overture}
+
+
+def _feature(rings, source, score=None, **props) -> dict:
+    p = {"class_name": "building", "source": source, **{k: v for k, v in props.items() if v is not None}}
+    if score is not None:
+        p["score"] = round(float(score), 3)
+    return {"type": "Feature", "properties": p, "geometry": {"type": "Polygon", "coordinates": [rings[0]]}}
+
+
+def fetch(source: str, bbox, cache: Path, get=_get, progress=None) -> list[dict]:
+    if source not in FETCH:
+        raise FootprintError(f"Unknown source '{source}'")
+    return FETCH[source](check_bbox(bbox), Path(cache), get=get, progress=progress)
+
+
+# ------------------------------------------------------------------ a run
+def run_footprints(model_id: str, bbox, out_dir: Path, cache: Path, get=_get, progress=None) -> dict:
+    """A results layer like a model's: <model_id>.geojson and its manifest."""
+    from app.engine.measure import measure_features
+
+    t0 = time.time()
+    source = MODEL_SOURCE[model_id]
+    feats = fetch(source, bbox, cache, get=get, progress=progress)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gj = out_dir / f"{model_id}.geojson"
+    fc = measure_features({"type": "FeatureCollection", "features": feats})
+    info = SOURCES[source]
+    fc["licence"], fc["attribution"] = info["licence"], info["attribution"]
+    gj.write_text(json.dumps(fc), encoding="utf-8")
+    manifest = {"model_id": model_id, "source": source, "count": len(feats), "crs": "EPSG:4326",
+                "bbox": list(bbox), "licence": info["licence"], "attribution": info["attribution"],
+                "clipped": False, "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    mp = out_dir / f"{model_id}.manifest.json"
+    mp.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return {"model_id": model_id, "device_used": "none", "device_reason": f"open data: {info['name']}",
+            "tiles_processed": 1, "raw_detection_count": len(feats), "final_detection_count": len(feats),
+            "duration_seconds": round(time.time() - t0, 2), "geojson_path": str(gj), "manifest_path": str(mp),
+            "licence": info["licence"], "attribution": info["attribution"]}

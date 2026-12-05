@@ -915,3 +915,24 @@ Verified: `test_billing_offline.py` (costs, price validation, welcome credits, c
 console, data visibility, Stripe signature and once-only crediting, OAuth link and create with the
 provider mocked); screenshots of Users, Credits and the sign-in page. Not yet run against live Stripe,
 Google or GitHub.
+
+
+## Buildings from open data
+
+- **Download** (sidebar, Buildings · open data, or the Basemap tab with a drawn
+  area up to 200 km²): building outlines from Microsoft Global ML Building
+  Footprints (zoom-9 quadkey files listed in dataset-links.csv, CDLA-Permissive-2.0),
+  OpenStreetMap (Overpass, ODbL) or Overture Maps (GeoParquet through DuckDB,
+  ODbL). A result like a model's: Analysis shows count, per hectare, median
+  area and roof area; GeoJSON / KML / Shapefile / CSV export with the licence.
+  Downloads are cached in `data/cache/footprints`.
+- **Use as samples** on a GeoTIFF: one shift aligns the footprints to the
+  image's edges (±8 m), SAM (when installed) redraws each roof from the
+  footprint as a box prompt, IoU sorts them into samples, unsure and dropped,
+  and training areas are cut only where all footprints were kept. Samples are
+  written as `building` labels (`tool: footprints`), so Train builds a
+  version from them like hand-drawn labels.
+- Verified: `tests/test_footprints_offline.py` (fake sources, a run over a box,
+  align recovers a known 12/8 px shift, SAM stand-in keeps 4, drops 1, flags 1,
+  reruns replace). Live download from each source: checked on the owner's PC
+  (see the commit), not in CI.

@@ -1,6 +1,7 @@
 import BasemapDetect from "./BasemapDetect.jsx";
 import RasterHealth from "../images/RasterHealth.jsx";
 import ModelList from "../detection/ModelList.jsx";
+import OpenBuildings from "../detection/OpenBuildings.jsx";
 import LocalBrowser from "../images/LocalBrowser.jsx";
 import InfoNote, { splitMessage } from "../ui/InfoNote.jsx";
 import { useOptimizeJob } from "../detection/OptimizeNote.jsx";
@@ -51,7 +52,7 @@ function useRunEstimate(image, selectedModels, aoi) {
   return est;
 }
 
-export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, running, hasAoi = false, onClearAoi, aoi = null }) {
+export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, onRunArea, running, hasAoi = false, onClearAoi, aoi = null }) {
   const optimizing = useOptimizeJob(image, onImageUploaded);
   // a Run always covers the whole image
   const estimate = useRunEstimate(image, selectedModels, null);
@@ -184,7 +185,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       </div>
 
       {mode === "basemap" && (
-        <BasemapDetect aoi={aoi} models={models} onImage={onImageUploaded} onRun={onRun}
+        <BasemapDetect aoi={aoi} models={models} onImage={onImageUploaded} onRun={onRun} onRunArea={onRunArea}
                        onUseFile={() => { setMode("single"); setTimeout(() => fileInput.current?.click(), 0); }} />
       )}
 
@@ -295,13 +296,15 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         <IconDashboard /> Detection models
       </p>
       <ModelList
-        models={models}
+        models={models.filter((m) => m.model_type !== "footprints")}
         selectedModels={selectedModels}
         onToggleModel={onToggleModel}
         onModelsChanged={onModelsChanged}
         onTrain={onTrain}
         imageGsd={image?.health?.gsd_m ?? null}
       />
+
+      {mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
 
       <div className="run-dock">
       {mode !== "batch" && estimate && !running && (

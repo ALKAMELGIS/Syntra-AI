@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import annotations, auth, basemaps, cloud, samples, segment, library, remote_sensing, billing, admin, oauth, benchmark, compute, datasets, environment, images, jobs, models, predict, results, training, usage, vector
+from app.api import annotations, auth, basemaps, cloud, samples, segment, library, footprints, remote_sensing, billing, admin, oauth, benchmark, compute, datasets, environment, images, jobs, models, predict, results, training, usage, vector
 from app.core.config import settings
 from app.core.jobs import get_store
 from app.core.auth import COOKIE as COOKIE_NAME, require_access
@@ -108,6 +108,7 @@ app.include_router(samples.router, dependencies=_protected)
 app.include_router(cloud.router, dependencies=_protected)
 app.include_router(segment.router, dependencies=_protected)
 app.include_router(library.router, dependencies=_protected)
+app.include_router(footprints.router, dependencies=_protected)
 app.include_router(remote_sensing.router, dependencies=_protected)
 
 
@@ -135,7 +136,7 @@ def health():
     return {"status": "ok", "service": "syntra-ai-detection-engine", "api": API_LEVEL}
 
 
-API_LEVEL = 6          # 2: /api/rs · 3: accounts, credits, admin · 4: box prompts · 5: UTF-8 training on Windows · 6: similar, pictures, georeference
+API_LEVEL = 7          # 2: /api/rs · 3: accounts, credits, admin · 4: box prompts · 5: UTF-8 training on Windows · 6: similar, pictures, georeference · 7: open building footprints
 
 
 # One process for both: when SYNTRA_STATIC_DIR names the built interface (frontend/dist),

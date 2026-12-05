@@ -2694,3 +2694,17 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .run-stats b { font-weight: 500; font-size: var(--fs-14); }
 .run-stats .run-unsure { color: var(--warn, #e0a33a); }
 .lt-img-meta { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Buildings from open data (sidebar) --- */
+.ob { display: grid; gap: 8px; margin-top: 20px; }
+.ob .section-title { margin: 0; }
+.ob-tabs { margin-bottom: 0; }
+.ob-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.ob-go svg { font-size: var(--fs-14); }
+.ob-steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.ob-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 28px; font-size: var(--fs-12); color: var(--text-dim); border-bottom: 1px solid var(--panel-border); }
+.ob-steps li:last-child { border-bottom: none; }
+.ob-steps svg { font-size: var(--fs-14); color: var(--text-muted); }
+.ob-steps b { font-weight: 500; color: var(--text); }
+.ob-licence { margin: 0; font-size: var(--fs-11); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.analysis-licence { margin: 4px 0 0; font-size: var(--fs-11); color: var(--text-muted); }
