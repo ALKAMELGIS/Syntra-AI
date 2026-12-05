@@ -420,3 +420,14 @@ floors; model weights never go in git.
   asking for an area of interest. Test it with a cap lowered by monkeypatch.
 - A failed run shows its reason in Analysis, under the row, in words the user
   can act on; never only in a tooltip.
+
+## 14. A drawn area off the image, and CPU training
+
+- An area drawn where there is no image can't be analysed by a model (no
+  imagery the user may analyse there; Esri/Google tiles are display only).
+  Say so where Run is, and offer what does work there: Buildings · Overture
+  (`onRunArea`). In the Basemap tab, open-data entries come first.
+- Training on a CPU: at most 2 DataLoader workers and a quarter batch
+  (`autoparams`). On Windows each worker is a full torch process; 7 workers
+  with a medium model ran an 8-thread laptop out of memory ("worker produced
+  no output").

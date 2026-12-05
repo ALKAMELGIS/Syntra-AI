@@ -31,11 +31,13 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onRunArea, 
   useEffect(() => { api.basemapSources().then(setSrcs).catch((e) => setErr(e.message)); }, []);
   const setUrl = (v) => { setUrlState(v); try { localStorage.setItem(URL_KEY, v); } catch { /* private mode */ } };
 
-  const runnable = (models || []).filter((m) => m.status === "ready" || m.status === "validation");
+  // open buildings first: they need no imagery, so they work on any drawn area
+  const runnable = (models || []).filter((m) => m.status === "ready" || m.status === "validation")
+    .sort((a, b) => Number(b.model_type === "footprints") - Number(a.model_type === "footprints"));
   useEffect(() => {
     if (model && runnable.some((m) => m.model_id === model)) return;
-    const palm = runnable.find((m) => /palm/i.test(`${m.model_id} ${m.name}`));
-    setModel((palm || runnable[0])?.model_id || null);
+    const first = runnable.find((m) => m.model_id === "footprints_overture") || runnable.find((m) => /palm/i.test(`${m.model_id} ${m.name}`));
+    setModel((first || runnable[0])?.model_id || null);
   }, [models]);
 
   const box = useMemo(() => bboxOf(aoi), [aoi]);
@@ -82,7 +84,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onRunArea, 
                  placeholder="Imagery service you may use (…/MapServer)" aria-label="Imagery service" />
         </label>
       )}
-      {!runnable.some((m) => /palm/i.test(`${m.model_id} ${m.name}`)) && <p className="bm-note">Date palms: Install it in the list below</p>}
+      {!openData && useUrl && <p className="bm-note">A model needs imagery of this area you may analyse: an imagery service, or a GeoTIFF</p>}
       <button type="button" className="run-button" disabled={!ready || Boolean(busy)} onClick={run}>
         {busy || <><IconPlay /> Run</>}
       </button>

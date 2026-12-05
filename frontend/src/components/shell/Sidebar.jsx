@@ -155,6 +155,26 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       ? !!image && selectedModels.length > 0 && !running
       : batchImages.length > 0 && selectedModels.length > 0 && !running;
 
+  // an area drawn off the image: a Run there can only be open buildings (no imagery to analyse)
+  const aoiBox = (() => {
+    const pts = [];
+    const walk = (c) => (typeof c?.[0] === "number" ? pts.push(c) : (c || []).forEach(walk));
+    walk(aoi?.geometry?.coordinates || aoi?.features?.[0]?.geometry?.coordinates);
+    if (!pts.length) return null;
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  })();
+  const ib = image?.bounds_wgs84;
+  const aoiOff = aoiBox && ib && (aoiBox[2] < ib.west || aoiBox[0] > ib.east || aoiBox[3] < ib.south || aoiBox[1] > ib.north);
+  const aoiPartly = aoiBox && ib && !aoiOff && (aoiBox[0] < ib.west || aoiBox[2] > ib.east || aoiBox[1] < ib.south || aoiBox[3] > ib.north);
+  const [areaBusy, setAreaBusy] = useState(false);
+  const [areaErr, setAreaErr] = useState(null);
+  async function buildingsInArea() {
+    setAreaBusy(true); setAreaErr(null);
+    try { await onRunArea("footprints_overture", aoiBox); } catch (e) { setAreaErr(e.detail || e.message); }
+    setAreaBusy(false);
+  }
+
   function handleRunClick() {
     if (mode === "single") {
       onRun([image]);
@@ -307,6 +327,15 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       {mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
 
       <div className="run-dock">
+      {(aoiOff || (aoiPartly && mode !== "batch")) && onRunArea && (
+        <div className="run-area-note">
+          <span>{aoiOff ? "The drawn area is off the image: a model needs imagery there" : "Part of the drawn area is off the image"}</span>
+          <button type="button" className="quiet-button" disabled={areaBusy} onClick={buildingsInArea}>
+            {areaBusy ? "Getting buildings…" : "Buildings in the area · Overture"}
+          </button>
+          {areaErr && <span className="train-error">{areaErr}</span>}
+        </div>
+      )}
       {mode !== "batch" && estimate && !running && (
         <p className="run-estimate mono" title={estimate.seconds == null ? "The time shows after this model has run once on this computer" : `Measured on this computer (${estimate.device})`}>
           {[estimate.area_km2 != null ? fmtAreaKm2(estimate.area_km2, estimate.area_km2 < 10 ? 2 : 0) : null,
