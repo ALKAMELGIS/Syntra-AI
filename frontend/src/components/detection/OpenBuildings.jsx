@@ -21,14 +21,16 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
   const [job, setJob] = useState(null);
   const [err, setErr] = useState(null);
   const timer = useRef(null);
+  // the sources for this image; a chosen one with no buildings here gives way to one that has them
   useEffect(() => {
-    api.footprintSources().then((r) => {
-      setSources(r.sources || []);
-      let chosen = null;
-      try { chosen = localStorage.getItem(SRC_KEY); } catch { /* private mode */ }
-      if (!chosen && r.sources?.some((x) => x.id === "overture" && x.available)) setSrcState("overture");
+    api.footprintSources(image?.image_id).then((r) => {
+      const list = r.sources || [];
+      setSources(list);
+      const ok = (x) => x && x.available && x.covers !== false;
+      setSrcState((cur) => (ok(list.find((x) => x.id === cur)) ? cur
+        : (list.find((x) => x.id === "overture" && ok(x)) || list.find(ok) || { id: cur }).id));
     }).catch(() => setSources([]));
-  }, []);
+  }, [image?.image_id]);
   useEffect(() => () => clearInterval(timer.current), []);
   useEffect(() => { setJob(null); setErr(null); }, [image?.image_id]);
   const setSrc = (v) => { setSrcState(v); try { localStorage.setItem(SRC_KEY, v); } catch { /* private mode */ } };
@@ -61,7 +63,7 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
         if (j.status === "completed") break;
         if (j.status === "error" || j.status === "interrupted") throw new Error((j.log_tail || []).slice(-1)[0] || j.error || "pip failed");
       }
-      const r = await api.footprintSources();
+      const r = await api.footprintSources(image?.image_id);
       setSources(r.sources || []);
     } catch (e) { setErr(e.detail || e.message); }
     setInstalling(false);
@@ -89,9 +91,11 @@ export default function OpenBuildings({ image, onRun, onTrain, running }) {
     <section className="ob">
       <p className="section-title section-title-icon"><IconBuilding /> Buildings · open data</p>
       <label className="bm-field"><span>Source</span>
-        <select className="train-select" value={src} onChange={(e) => { setSrc(e.target.value); setJob(null); }}>
+        <select className="train-select" value={src} onChange={(e) => { setSrc(e.target.value); setJob(null); setErr(null); }}>
           {(sources.length ? sources : [{ id: "microsoft", name: "Microsoft", available: true }]).map((s) => (
-            <option key={s.id} value={s.id}>{s.name}{s.available ? "" : " · needs DuckDB"}</option>
+            <option key={s.id} value={s.id} disabled={s.covers === false}>
+              {s.name}{s.covers === false ? " · no buildings here" : s.available ? "" : " · needs DuckDB"}
+            </option>
           ))}
         </select>
       </label>

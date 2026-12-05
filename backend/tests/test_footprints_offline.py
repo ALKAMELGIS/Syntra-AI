@@ -254,3 +254,10 @@ def test_overture_release_from_the_catalog(monkeypatch):
              {"rel": "child", "href": "https://stac.overturemaps.org/2026-11-18.0/catalog.json"}]
     assert fp.overture_release(lambda u, timeout=30: json.dumps({"latest": "2026-11-18.0"}).encode()) == "2026-11-18.0"
     assert fp.overture_release(lambda u, timeout=30: json.dumps({"links": links}).encode()) == "2026-11-18.0"
+
+
+def test_microsoft_coverage_from_its_tile_list(tmp_path):
+    bbox = [54.36, 24.45, 54.38, 24.47]
+    get, _ = _ms_fake(bbox)
+    assert fp.microsoft_covers(bbox, tmp_path, get=get) is True
+    assert fp.microsoft_covers([-175.35, -21.1, -175.34, -21.09], tmp_path, get=get) is False

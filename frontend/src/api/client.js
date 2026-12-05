@@ -292,7 +292,7 @@ export const api = {
   listJobs: (kind, limit = 20, imageId = null) =>
     request(`${BASE}/jobs?kind=${kind}&limit=${limit}${imageId ? `&image_id=${encodeURIComponent(imageId)}` : ""}`).then(handle),
   hideJob: (jobId) => request(`${BASE}/jobs/${jobId}/hide`, { method: "POST" }).then(handle),
-  footprintSources: () => request(`${BASE}/footprints/sources`).then(handle),
+  footprintSources: (imageId) => request(`${BASE}/footprints/sources${imageId ? `?image_id=${encodeURIComponent(imageId)}` : ""}`).then(handle),
   startFootprintSamples: (body) => request(`${BASE}/footprints/samples`, json(body)).then(handle),
   footprintSamplesStatus: (jobId) => request(`${BASE}/footprints/samples/${jobId}`).then(handle),
   jobStatus: (jobId) => request(`${BASE}/predict/${jobId}`).then(handle),

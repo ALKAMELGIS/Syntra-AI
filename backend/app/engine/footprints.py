@@ -265,6 +265,13 @@ def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
     return out
 
 
+def microsoft_covers(bbox, cache: Path, get=_get) -> bool:
+    """Does Microsoft have any file for this box (its list of zoom-9 tiles)?"""
+    links = _cached(Path(cache) / "microsoft", "dataset-links.csv", MS_LINKS, max_age_days=30, get=get).decode("utf-8")
+    want = set(quadkeys(bbox))
+    return any(line.split(",")[1].strip() in want for line in links.splitlines()[1:] if line.count(",") >= 2)
+
+
 FETCH = {"microsoft": fetch_microsoft, "osm": fetch_osm, "overture": fetch_overture}
 
 
