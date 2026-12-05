@@ -399,3 +399,14 @@ floors; model weights never go in git.
 - Samples go only on the user's own imagery. The source's licence must allow
   training (Microsoft CDLA-Permissive-2.0 does; ODbL ones carry share-alike, so
   say so). Never pair footprints with Esri or Google basemap tiles.
+
+## 12. Updates reach a running engine
+
+- Bump `API_LEVEL` (backend) and `ENGINE_API` (frontend) together whenever the
+  interface needs a new route. The interface then shows one bar (EngineUpdate)
+  with Restart engine: `POST /api/engine/restart` exits with code 3 and
+  `backend/run-engine.bat` (started by start-local.bat) runs it again. Don't
+  add more "run start-local.bat" messages to panels.
+- Menus and pop-overs opened from the map toolbar are portalled to the page
+  (`position: fixed` beside their button): the toolbar scrolls on short
+  screens and clips anything inside it.

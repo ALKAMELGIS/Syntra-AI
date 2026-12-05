@@ -8,7 +8,7 @@ powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8010,8011,5291 -
 rem And by PID from netstat, with its child processes (npm > node > esbuild), in case PowerShell could not.
 for %%P in (8010 8011 5291) do for /f "tokens=5" %%I in ('netstat -ano ^| findstr /r /c:":%%P .*LISTENING"') do taskkill /F /T /PID %%I >nul 2>&1
 timeout /t 2 /nobreak >nul
-start "Syntra engine" cmd /k "cd /d "%~dp0backend" && python -m uvicorn app.main:app --port %SYNTRA_PORT%"
+start "Syntra engine" cmd /k "cd /d "%~dp0backend" && run-engine.bat"
 rem The interface no longer reloads itself, so an old one would keep serving old files: always start a fresh one.
 netstat -ano | findstr /r /c:":5291 .*LISTENING" >nul
 if %errorlevel%==0 (

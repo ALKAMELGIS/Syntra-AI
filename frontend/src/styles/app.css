@@ -2710,3 +2710,14 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .analysis-licence { margin: 4px 0 0; font-size: var(--fs-11); color: var(--text-muted); }
 /* the Edit menu is portalled to the page: the toolbar scrolls on short screens and would clip it */
 .edit-menu.edit-menu-float { position: fixed; z-index: var(--z-menu); }
+
+/* --- the engine is older than the interface: one bar, Restart engine --- */
+.engine-update {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: var(--z-menu);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 12px;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius);
+  box-shadow: var(--shadow-panel); font-size: var(--fs-13); color: var(--text);
+}
+.engine-update > svg { font-size: var(--fs-16); color: var(--warning, var(--text-dim)); flex: none; }
+.engine-update .quiet-button { flex: none; }
+.engine-update-err { color: var(--error); font-size: var(--fs-12); }

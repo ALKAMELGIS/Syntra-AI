@@ -12,7 +12,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import annotations, auth, basemaps, cloud, samples, segment, library, footprints, remote_sensing, billing, admin, oauth, benchmark, compute, datasets, environment, images, jobs, models, predict, results, training, usage, vector
@@ -133,7 +133,28 @@ async def explain_errors(request, exc):
 @app.get("/api/health")
 def health():
     # api: bumped when the interface needs routes an older running engine lacks
-    return {"status": "ok", "service": "syntra-ai-detection-engine", "api": API_LEVEL}
+    # restart: run by run-engine.bat, which starts it again when it exits with RESTART_CODE
+    import os
+    return {"status": "ok", "service": "syntra-ai-detection-engine", "api": API_LEVEL,
+            "restart": os.getenv("SYNTRA_SUPERVISED") == "1"}
+
+
+RESTART_CODE = 3
+
+
+@app.post("/api/engine/restart", dependencies=_protected)
+def restart_engine(request: Request):
+    """Load updated code: exit, and run-engine.bat starts the engine again. This computer only."""
+    import os
+    import threading
+
+    from app.core.security import environment_actions_allowed
+    if os.getenv("SYNTRA_SUPERVISED") != "1":
+        raise HTTPException(status_code=409, detail="This engine was not started by start-local.bat: restart it by hand")
+    if not environment_actions_allowed(request):
+        raise HTTPException(status_code=403, detail="Only from this computer")
+    threading.Timer(0.5, lambda: os._exit(RESTART_CODE)).start()
+    return {"restarting": True}
 
 
 API_LEVEL = 7          # 2: /api/rs · 3: accounts, credits, admin · 4: box prompts · 5: UTF-8 training on Windows · 6: similar, pictures, georeference · 7: open building footprints

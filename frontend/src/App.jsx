@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TopBar from "./components/shell/TopBar.jsx";
 import ErrorBoundary from "./components/ui/ErrorBoundary.jsx";
+import EngineUpdate from "./components/shell/EngineUpdate.jsx";
 import Sidebar from "./components/shell/Sidebar.jsx";
 import MapView from "./components/map/MapView.jsx";
 import AnalysisPanel from "./components/detection/AnalysisPanel.jsx";
@@ -550,6 +551,7 @@ export default function App({ user = null, onSignOut = null }) {
 
   return (
     <div className="app-shell">
+      <EngineUpdate />
       <TopBar
         devices={devices}
         enabledGpus={enabledGpus}
