@@ -181,3 +181,26 @@ def test_obb_weights_found_in_model_folder(tmp_path, monkeypatch):
     assert resolve_obb_weights("yolo11n-obb.pt") == "yolo11n-obb.pt"
     (tmp_path / "yolo11n-obb.onnx").write_bytes(b"onnx")
     assert resolve_obb_weights("yolo11n-obb.pt") == str(tmp_path / "yolo11n-obb.onnx")
+
+
+def test_segmentation_runs_a_whole_fine_image_at_the_models_scale(tmp_path, monkeypatch):
+    """A drone image finer than the model and larger than the mask cap: no 'draw an area', same buildings."""
+    from rasterio.transform import from_origin
+
+    from app.engine import segmentation_run
+    from app.engine.segmentation_run import run_segmentation
+
+    monkeypatch.setattr(segmentation_run, "MAX_MASK_PIXELS", 100_000)     # the image is 360,000 px
+    img = np.zeros((3, 600, 600), dtype=np.uint8)
+    img[:] = 40
+    img[0, 100:180, 120:240] = 230       # 80 x 120 px = 10 x 15 m at 0.125 m
+    path = tmp_path / "drone.tif"
+    with rasterio.open(path, "w", driver="GTiff", height=600, width=600, count=3, dtype="uint8",
+                       crs="EPSG:32640", transform=from_origin(323000, 2774000, 0.125, 0.125)) as d:
+        d.write(img)
+    model = tmp_path / "seg.onnx"
+    make_segmentor(str(model), size=64, res_cm=50)                     # trained at 0.5 m: 4 px -> 1
+    res = run_segmentation(str(path), tmp_path / "out", "building_detection", str(model), class_names={1: "building"})
+    feats = json.loads((tmp_path / "out" / "building_detection.geojson").read_text())["features"]
+    assert len(feats) == 1 and feats[0]["properties"]["area_m2"] == pytest.approx(150, rel=0.15)
+    assert res["summary"]["mask_scale"] >= 4

@@ -128,6 +128,7 @@ function JobRow({ entry, color, shown, onReview }) {
         </div>
       )}
       {stats?.licence && <p className="analysis-licence mono">{stats.licence}</p>}
+      {job.status === "error" && job.error && <p className="analysis-error">{job.error}</p>}
       {running && (
         <div className="progress-bar analysis-progress">
           <div

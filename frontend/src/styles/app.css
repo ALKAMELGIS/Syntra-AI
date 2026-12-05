@@ -2723,3 +2723,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .engine-update-err { color: var(--error); font-size: var(--fs-12); }
 .ob-install { justify-self: start; font-size: var(--fs-12); }
 .ob-saved { margin: 0; font-size: var(--fs-12); color: var(--text-dim); }
+.analysis-error { margin: 4px 0 0; font-size: var(--fs-12); color: var(--error); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

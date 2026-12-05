@@ -410,3 +410,13 @@ floors; model weights never go in git.
 - Menus and pop-overs opened from the map toolbar are portalled to the page
   (`position: fixed` beside their button): the toolbar scrolls on short
   screens and clips anything inside it.
+
+## 13. A Run never asks for a smaller area
+
+- A Run covers the whole image (the user removed "drawn area only"), so an
+  engine must not refuse an image for its size. Work at the model's own scale
+  (`segmentation_run`: one mask pixel per model pixel, coarser only past
+  `MAX_MASK_PIXELS`), stream tiles, and keep memory bounded instead of
+  asking for an area of interest. Test it with a cap lowered by monkeypatch.
+- A failed run shows its reason in Analysis, under the row, in words the user
+  can act on; never only in a tooltip.
