@@ -84,10 +84,10 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
   const keeper = (e) => e.copies.find((c) => c.labels > 0)
     || e.copies.find((c) => c.image_id && c.image_id === currentImageId)
     || [...e.copies].sort((a, b) => String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")))[0];
-  async function remove(e, which, withLabels = false) {
+  async function remove(e, which) {
     setBusy(true); setError(null);
     try {
-      for (const c of which) await api.deleteLibraryCopy(folderOf(c), withLabels);
+      for (const c of which) await api.deleteLibraryCopy(folderOf(c));
       if (which.some((c) => c.image_id && c.image_id === currentImageId)) onImageDeleted?.();
       setConfirm(null);
       setEntries(await api.listImages());
@@ -165,12 +165,12 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
                   <div className="gal-confirm" role="alertdialog" aria-label="Delete image">
                     <span>{!all ? `Delete ${extra.length} duplicate${extra.length > 1 ? "s" : ""}?` : e.copies.length > 1 ? `Delete all ${e.copies.length} copies?` : "Delete this image?"}</span>
                     <span className="mono gal-confirm-sub">
-                      {fmtBytes(size) || "0 MB"}{!all ? ` · keeps ${keep.labels ? `${keep.labels.toLocaleString("en-US")} labels` : "the newest"}` : ""}
+                      {fmtBytes(size) || "0 MB"}{!all ? ` · keeps the ${keep.labels ? "labelled" : "newest"} one` : ""}
                     </span>
-                    {lose > 0 && <span className="gal-confirm-warn">{lose.toLocaleString("en-US")} labels go too · saved dataset versions stay</span>}
+                    {lose > 0 && <span className="gal-confirm-note">{lose.toLocaleString("en-US")} labels stay in the library</span>}
                     <div>
-                      <button type="button" className="gal-del-go" disabled={busy} onClick={() => remove(e, which, lose > 0)}>
-                        {busy ? "Deleting…" : lose > 0 ? "Delete with labels" : "Delete"}
+                      <button type="button" className="gal-del-go" disabled={busy} onClick={() => remove(e, which)}>
+                        {busy ? "Deleting…" : "Delete"}
                       </button>
                       {!all && <button type="button" className="gal-del-cancel" disabled={busy} onClick={() => setConfirm({ path: e.path, step: "all" })}>All</button>}
                       <button type="button" className="gal-del-cancel" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button>

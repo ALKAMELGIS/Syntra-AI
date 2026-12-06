@@ -2158,7 +2158,7 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 }
 .gallery-list .gal-confirm { inset: 0; height: auto; flex-direction: row; gap: 12px; }
 .gal-confirm-sub { font-size: var(--fs-11); color: var(--text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gal-confirm-warn { font-size: var(--fs-11); color: var(--warning, var(--text-dim)); }
+.gal-confirm-note { font-size: var(--fs-11); color: var(--text-dim); }
 .gal-confirm div { display: flex; gap: 8px; margin-top: 8px; }
 .gallery-list .gal-confirm div { margin: 0; }
 .gal-del-go, .gal-del-cancel { height: 28px; padding: 0 12px; border-radius: var(--radius-control); font-size: var(--fs-12); cursor: pointer; border: 1px solid var(--border-strong); background: transparent; color: var(--text); }

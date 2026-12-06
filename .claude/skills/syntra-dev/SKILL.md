@@ -446,3 +446,13 @@ floors; model weights never go in git.
   `fallback: true` in `basemaps.js`. Checked on Tonga: Esri stops at z17 there.
 - In the Basemap tab the image's Run prediction is hidden: its own Run works
   on the drawn area; the other Run would quietly analyse the loaded image.
+
+## 16. Deleting a picture never deletes samples
+
+- Labels live in the class library (`classes/`), not in the image folder.
+  Deleting an image from the library removes the picture only: its labels and
+  every dataset version built from them stay. Never refuse the delete because
+  of labels, and never delete labels as a side effect.
+- Merged duplicates: "Delete duplicates" keeps the labelled copy (else the one
+  on the map, else the newest); "All" deletes every copy. The card says how
+  many labels stay.

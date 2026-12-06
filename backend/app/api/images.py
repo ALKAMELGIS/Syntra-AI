@@ -868,13 +868,13 @@ def _empty_png() -> bytes:
 
 
 @router.delete("/library/{folder}")
-def delete_library_copy(folder: str, request: Request, with_labels: bool = False):
+def delete_library_copy(folder: str, request: Request):
     """Delete one copy of an image from the library (backend/data/images/<folder>).
 
     Only Syntra's own copy goes: an image opened from your computer is a hard
-    link there, so your original file stays where it is. An image that has
-    labels is refused, so samples are never lost by accident, unless the user
-    confirmed `with_labels` (dataset versions already built from them stay)."""
+    link there, so your original file stays where it is. The image's labels
+    (the class library) and the dataset versions built from them stay: deleting
+    a picture never deletes training samples."""
     import re
     import shutil
 
@@ -893,11 +893,6 @@ def delete_library_copy(folder: str, request: Request, with_labels: bool = False
         entries = [e for e in list_library(settings.UPLOAD_DIR) if Path(e["path"]).resolve().parent == target]
         if not entries or any((e.get("owners") or []) != [uid] for e in entries):
             raise HTTPException(status_code=404, detail="No such image in the library.")
-    labelled = sum(len(store.load_annotations(p)) for p in rasters)
-    if labelled and not with_labels:           # only when the user confirmed deleting them too
-        raise HTTPException(status_code=409, detail=f"This image has {labelled} label(s). Delete or move them first; the image was kept.")
-    for p in rasters if labelled else []:       # confirmed: the image's labels go with it
-        store.save_annotations(p, [])
     freed = sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
     shutil.rmtree(target)
     return {"deleted": folder, "freed_bytes": freed}
