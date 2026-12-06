@@ -196,7 +196,10 @@ export function VectorLayer({ layer, onPick }) {
   const a = layer.opacity;
   const sym = layer.symbology || null;
   const classes = useMemo(() => classesOf(sym, layer.shown, layer.color), [sym, layer.shown, layer.color]);
-  const st = (f) => styleFor(f, sym, classes, layer.color, a, layer.isArea);
+  // the drawn area of interest: dashed, nearly clear unless its symbology says otherwise
+  const st = layer.isAoi
+    ? (f) => ({ ...styleFor(f, sym, classes, layer.color, a, false), dashArray: "6 4", ...(sym ? {} : { fillOpacity: 0.08 * a }) })
+    : (f) => styleFor(f, sym, classes, layer.color, a, layer.isArea);
   return (
     <GeoJSON
       key={`${layer.key}-${layer.version}-${layer.color}-${a}-${layer.minScore}-${layer.labels}-${JSON.stringify(sym)}`}

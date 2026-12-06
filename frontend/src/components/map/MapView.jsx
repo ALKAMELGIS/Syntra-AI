@@ -146,9 +146,7 @@ export default function MapView({
   }, [layerState]);
   const [order, setOrder] = useState([]);                // keys, top of the list first (drawn last)
   const [removed, setRemoved] = useState({});            // key -> the geojson it was removed with
-  const [aoiVisible, setAoiVisible] = useState(true);
-  const [aoiStyle, setAoiStyle] = useState(() => { try { return JSON.parse(localStorage.getItem("syntra_aoi_style")) || {}; } catch { return {}; } });
-  const patchAoiStyle = (p) => setAoiStyle((s) => { const n = { ...s, ...p }; try { localStorage.setItem("syntra_aoi_style", JSON.stringify(n)); } catch { /* private mode */ } return n; });
+
   const [tableOpen, setTableOpen] = useState(false);
   const [tableKey, setTableKey] = useState(null);
   const [selection, setSelection] = useState({});        // key -> Set of feature ids
@@ -158,8 +156,13 @@ export default function MapView({
   const [added, setAdded] = useState([]);                // files the user added: {key, name, color, geojson, value, version}
   const [services, setServices] = useState([]);          // XYZ / WMS: {key, kind, url, layers, name, visible, opacity}
 
-  const allLayers = useMemo(() => [...layers, ...added].map((l) => (geoOverride[l.key] ? { ...l, geojson: geoOverride[l.key] } : l)),
-    [layers, added, geoOverride]);
+  // the drawn area of interest is a layer like the others (menu, symbology, table, export, remove)
+  const aoiLayer = useMemo(() => (aoi ? {
+    key: "aoi", name: "Area of interest", color: "#ffcf5c", isAoi: true, version: JSON.stringify(aoi.geometry || aoi).length,
+    geojson: aoi.type === "FeatureCollection" ? aoi : { type: "FeatureCollection", features: [aoi] }, value: "1",
+  } : null), [aoi]);
+  const allLayers = useMemo(() => [...layers, ...added, ...(aoiLayer ? [aoiLayer] : [])].map((l) => (geoOverride[l.key] ? { ...l, geojson: geoOverride[l.key] } : l)),
+    [layers, added, aoiLayer, geoOverride]);
   useEffect(() => {
     const keys = allLayers.map((l) => l.key);
     setOrder((o) => [...keys.filter((k) => !o.includes(k)), ...o.filter((k) => keys.includes(k))]);
@@ -181,7 +184,7 @@ export default function MapView({
       const shown = minScore > 0 ? features.filter((f) => typeof f.properties?.score !== "number" || f.properties.score >= minScore) : features;
       return {
         ...l, baseName: l.name, name: st.name || l.name, color: st.color || l.color,
-        visible: st.visible ?? true, opacity: st.opacity ?? 1, minScore, labels: st.labels ?? false, popups: st.popups ?? true,
+        visible: st.visible ?? true, opacity: st.opacity ?? 1, minScore, labels: st.labels ?? false, popups: st.popups ?? !l.isAoi,
         minZoom: st.minZoom ?? null, maxZoom: st.maxZoom ?? null, symbology: st.symbology || null,
         task: st.task || null, taskError: st.taskError || null, accuracy: st.accuracy || null,
         isArea: l.key.endsWith("vegetation_index"), features, shown, count: shown.length,
@@ -198,6 +201,7 @@ export default function MapView({
     return [...next, ...o.filter((k) => !vis.includes(k))];
   });
   const removeLayer = (key) => {
+    if (key === "aoi") { onAoiChange?.(null); if (popup?.key === key) setPopup(null); return; }
     if (key.startsWith("added:")) setAdded((a) => a.filter((x) => x.key !== key));
     else onRemoveResult?.(key);                          // a run's layer: not restored after a reload either
     const l = allLayers.find((x) => x.key === key);
@@ -400,8 +404,7 @@ export default function MapView({
         <ImageFootprint image={sourceImage} />
         <FocusFeature feature={focusFeature} />
         <AutoFitSourceImage sourceImage={sourceImage} />
-        {detectionsVisible &&
-          [...vlayers].reverse().map((l) => (l.visible && inRange(l) ? <VectorLayer key={l.key} layer={l} onPick={onPick} /> : null))}
+        {[...vlayers].reverse().map((l) => (l.visible && inRange(l) && (detectionsVisible || l.isAoi) ? <VectorLayer key={l.key} layer={l} onPick={onPick} /> : null))}
         {services.filter((sv) => sv.visible).map((sv, i) => (sv.kind === "wms"
           ? <WMSTileLayer key={sv.key} url={sv.url} params={{ layers: sv.layers, format: "image/png", transparent: true }} opacity={sv.opacity} zIndex={20 + i} maxZoom={MAX_ZOOM} />
           : <TileLayer key={sv.key} url={sv.url} opacity={sv.opacity} zIndex={20 + i} maxZoom={MAX_ZOOM} />))}
@@ -429,15 +432,6 @@ export default function MapView({
               <button type="button" onClick={() => openTable(popLayer.key)}><IconTable />Show in table</button>
             </div>
           </Popup>
-        )}
-        {aoi && aoiVisible && (
-          <GeoJSON
-            key={`aoi-${JSON.stringify(aoiStyle)}-${JSON.stringify(aoi).length}`}
-            data={aoi}
-            interactive={false}
-            style={() => ({ color: aoiStyle.color || "#ffcf5c", weight: 2, fillColor: aoiStyle.color || "#ffcf5c",
-                            fillOpacity: aoiStyle.fill ?? 0.08, opacity: aoiStyle.line ?? 1, dashArray: "6 4" })}
-          />
         )}
         <MapToolbar
           layers={layers}
@@ -535,8 +529,7 @@ export default function MapView({
         layers={vlayers} onPatch={patchLayer} onMove={moveLayer} onRemove={removeLayer} onZoom={zoomTo} onTable={openTable}
         onDuplicate={duplicateLayer} onRefine={refineLayer} onScore={scoreLayer} onToLabels={toLabels} onRemoveImage={onRemoveImage}
         allVisible={detectionsVisible} onToggleAll={onToggleDetections}
-        aoi={aoi} aoiVisible={aoiVisible} onAoiVisible={setAoiVisible} aoiLabel={aoiLabel}
-        aoiStyle={aoiStyle} onAoiStyle={patchAoiStyle} onAoiRemove={() => onAoiChange?.(null)}
+        aoiLabel={aoiLabel}
         image={sourceImage} imageLayer={imageLayer} onImageLayer={setImageLayer}
         onZoomImage={() => { const b = sourceImage?.bounds_wgs84; if (map && b) map.flyToBounds([[b.south, b.west], [b.north, b.east]], { padding: [40, 40], duration: 0.4 }); }}
         zoom={zoomNow} onAddFile={addFile} onAddService={addService}

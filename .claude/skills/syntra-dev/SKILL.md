@@ -456,3 +456,12 @@ floors; model weights never go in git.
 - Merged duplicates: "Delete duplicates" keeps the labelled copy (else the one
   on the map, else the newest); "All" deletes every copy. The card says how
   many labels stay.
+
+## 17. Everything on the map is a layer
+
+- Anything drawn or loaded on the map (results, added files, the area of
+  interest) is one entry in MapView's `allLayers`, so it gets the same Layer
+  options menu: zoom, properties, symbology, table, transparency, rename,
+  duplicate, use as labels, export, remove, move. Don't give one kind its own
+  smaller menu. The area of interest is `key: "aoi"`, `isAoi: true`, shown
+  under Drawn, drawn dashed; Remove clears it (`onAoiChange(null)`).
