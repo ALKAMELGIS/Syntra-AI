@@ -816,8 +816,21 @@ def _save(entry: dict) -> None:
 def list_images(request: Request):
     from app.core.auth import can_see_any
 
+    from app.annotations import store
+
     settings.ensure_dirs()
-    return [_fresh(e) for e in list_library(settings.UPLOAD_DIR) if can_see_any(request, e.get("owners"))]
+    out = []
+    for e in list_library(settings.UPLOAD_DIR):
+        if not can_see_any(request, e.get("owners")):
+            continue
+        e = _fresh(e)
+        # labels on this copy (not training areas): the library keeps the labelled copy of a duplicate
+        try:
+            e["labels"] = sum(1 for a in store.load_annotations(e["path"]) if not store.is_area(a))
+        except Exception:  # noqa: BLE001 - an unreadable label file is not a listing error
+            e["labels"] = 0
+        out.append(e)
+    return out
 
 
 @router.get("/{image_id}")
@@ -855,12 +868,13 @@ def _empty_png() -> bytes:
 
 
 @router.delete("/library/{folder}")
-def delete_library_copy(folder: str, request: Request):
+def delete_library_copy(folder: str, request: Request, with_labels: bool = False):
     """Delete one copy of an image from the library (backend/data/images/<folder>).
 
     Only Syntra's own copy goes: an image opened from your computer is a hard
     link there, so your original file stays where it is. An image that has
-    labels is refused, so samples are never lost by accident."""
+    labels is refused, so samples are never lost by accident, unless the user
+    confirmed `with_labels` (dataset versions already built from them stay)."""
     import re
     import shutil
 
@@ -880,8 +894,10 @@ def delete_library_copy(folder: str, request: Request):
         if not entries or any((e.get("owners") or []) != [uid] for e in entries):
             raise HTTPException(status_code=404, detail="No such image in the library.")
     labelled = sum(len(store.load_annotations(p)) for p in rasters)
-    if labelled:
+    if labelled and not with_labels:           # only when the user confirmed deleting them too
         raise HTTPException(status_code=409, detail=f"This image has {labelled} label(s). Delete or move them first; the image was kept.")
+    for p in rasters if labelled else []:       # confirmed: the image's labels go with it
+        store.save_annotations(p, [])
     freed = sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
     shutil.rmtree(target)
     return {"deleted": folder, "freed_bytes": freed}

@@ -80,11 +80,15 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
 
   // each copy lives in its own library folder (backend/data/images/<folder>)
   const folderOf = (e) => e.path.split(/[\\/]/).slice(-2, -1)[0];
-  async function remove(e) {
+  // the copy a "Keep one" keeps: the labelled one, else the one on the map, else the newest
+  const keeper = (e) => e.copies.find((c) => c.labels > 0)
+    || e.copies.find((c) => c.image_id && c.image_id === currentImageId)
+    || [...e.copies].sort((a, b) => String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")))[0];
+  async function remove(e, which, withLabels = false) {
     setBusy(true); setError(null);
     try {
-      for (const c of e.copies) await api.deleteLibraryCopy(folderOf(c));
-      if (e.copies.some((c) => c.image_id && c.image_id === currentImageId)) onImageDeleted?.();
+      for (const c of which) await api.deleteLibraryCopy(folderOf(c), withLabels);
+      if (which.some((c) => c.image_id && c.image_id === currentImageId)) onImageDeleted?.();
       setConfirm(null);
       setEntries(await api.listImages());
     } catch (err) {
@@ -148,18 +152,34 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
                 <span className="gal-tags mono">{onMap ? "on map" : ""}{onMap && e.copies.length > 1 ? " · " : ""}{e.copies.length > 1 ? `×${e.copies.length}` : ""}</span>
               )}
             </button>
-              {confirm === e.path ? (
-                <div className="gal-confirm" role="alertdialog" aria-label="Delete image">
-                  <span>{e.copies.length > 1 ? `Delete ${e.copies.length} copies?` : "Delete this image?"}</span>
-                  <span className="mono gal-confirm-sub">{fmtBytes(e.total) || "0 MB"} · original kept</span>
-                  <div>
-                    <button type="button" className="gal-del-go" disabled={busy} onClick={() => remove(e)}>{busy ? "Deleting…" : "Delete"}</button>
-                    <button type="button" className="gal-del-cancel" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button>
+              {confirm?.path === e.path ? (() => {
+                const keep = keeper(e);
+                const extra = e.copies.filter((c) => c !== keep);
+                const labels = e.copies.reduce((n, c) => n + (c.labels || 0), 0);
+                const extraLabels = extra.reduce((n, c) => n + (c.labels || 0), 0);
+                const all = confirm.step === "all" || e.copies.length === 1;
+                const lose = all ? labels : extraLabels;
+                const which = all ? e.copies : extra;
+                const size = which.reduce((n, c) => n + (c.size_bytes || 0), 0);
+                return (
+                  <div className="gal-confirm" role="alertdialog" aria-label="Delete image">
+                    <span>{!all ? `Delete ${extra.length} duplicate${extra.length > 1 ? "s" : ""}?` : e.copies.length > 1 ? `Delete all ${e.copies.length} copies?` : "Delete this image?"}</span>
+                    <span className="mono gal-confirm-sub">
+                      {fmtBytes(size) || "0 MB"}{!all ? ` · keeps the ${keep.labels ? `labelled copy (${keep.labels})` : "newest copy"}` : ""}
+                    </span>
+                    {lose > 0 && <span className="gal-confirm-warn">{lose.toLocaleString("en-US")} labels go too · saved dataset versions stay</span>}
+                    <div>
+                      <button type="button" className="gal-del-go" disabled={busy} onClick={() => remove(e, which, lose > 0)}>
+                        {busy ? "Deleting…" : lose > 0 ? "Delete with labels" : "Delete"}
+                      </button>
+                      {!all && <button type="button" className="gal-del-cancel" disabled={busy} onClick={() => setConfirm({ path: e.path, step: "all" })}>All</button>}
+                      <button type="button" className="gal-del-cancel" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button>
+                    </div>
                   </div>
-                </div>
-              ) : (
+                );
+              })() : (
                 <button type="button" className="gal-del" aria-label={`Delete ${e.d.title}`} title="Delete from Syntra"
-                        onClick={(ev) => { ev.stopPropagation(); setConfirm(e.path); }}><IconTrash /></button>
+                        onClick={(ev) => { ev.stopPropagation(); setConfirm({ path: e.path, step: "dupes" }); }}><IconTrash /></button>
               )}
             </div>
           );

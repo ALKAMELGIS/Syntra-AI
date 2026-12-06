@@ -2152,15 +2152,16 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 @media (hover: none) { .gal-del { opacity: 1; } }
 .gallery-list .gal-del { left: auto; right: 8px; top: 5px; }
 .gal-confirm {
-  position: absolute; inset: 6px 6px auto 6px; height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; inset: 4px 4px auto 4px; min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 4px; border-radius: var(--radius-control); background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong);
   font-size: var(--fs-13); text-align: center; padding: 8px;
 }
 .gallery-list .gal-confirm { inset: 0; height: auto; flex-direction: row; gap: 12px; }
-.gal-confirm-sub { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; }
+.gal-confirm-sub { font-size: var(--fs-11); color: var(--text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gal-confirm-warn { font-size: var(--fs-11); color: var(--warning, var(--text-dim)); }
 .gal-confirm div { display: flex; gap: 8px; margin-top: 8px; }
 .gallery-list .gal-confirm div { margin: 0; }
-.gal-del-go, .gal-del-cancel { height: 28px; padding: 0 12px; border-radius: 6px; font-size: var(--fs-12); cursor: pointer; border: 1px solid var(--border-strong); background: transparent; color: var(--text); }
+.gal-del-go, .gal-del-cancel { height: 28px; padding: 0 12px; border-radius: var(--radius-control); font-size: var(--fs-12); cursor: pointer; border: 1px solid var(--border-strong); background: transparent; color: var(--text); }
 .gal-del-go { border-color: var(--error); color: var(--error); }
 .gal-del-go:hover:not(:disabled) { background: var(--error); color: #fff; }
 

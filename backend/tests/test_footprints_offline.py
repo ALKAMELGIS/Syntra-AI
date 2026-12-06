@@ -268,3 +268,16 @@ def test_out_of_memory_is_said_plainly():
     msg = plain_error(RuntimeError("Unable to allocate 8.47 MiB for an array with shape (1490, 1490)"))
     assert "ran out of memory" in msg and "MiB" not in msg
     assert plain_error(ValueError("other")) == "other"
+
+
+def test_a_labelled_copy_is_deleted_only_with_its_labels_confirmed(site):
+    c, img = site
+    c.post(f"/api/images/{img['image_id']}/annotations",
+           json={"class_name": "car", "points_lonlat": [_ll(img, 5, 5), _ll(img, 20, 5), _ll(img, 20, 20)]})
+    entry = next(e for e in c.get("/api/images").json() if e.get("image_id") == img["image_id"])
+    assert entry["labels"] == 1
+    folder = entry["path"].replace("\\\\", "/").split("/")[-2]
+    r = c.delete(f"/api/images/library/{folder}")
+    assert r.status_code == 409 and "label" in r.json()["detail"]
+    assert c.delete(f"/api/images/library/{folder}?with_labels=true").status_code == 200
+    assert all(e.get("image_id") != img["image_id"] for e in c.get("/api/images").json())
