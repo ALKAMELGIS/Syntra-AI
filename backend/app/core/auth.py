@@ -297,7 +297,22 @@ def get_auth_store() -> AuthStore:
         store = _STORES.get(path)
         if store is None:
             store = _STORES[path] = AuthStore(path)
+            promote_owners(store)
         return store
+
+
+def promote_owners(store: "AuthStore") -> list[str]:
+    """Accounts named in SYNTRA_OWNERS (emails, comma separated) are owners: no
+    credits, see everything. Set by whoever runs the machine, in its .env; an
+    account can't make itself one from the interface."""
+    import os
+    want = {e.strip().lower() for e in os.getenv("SYNTRA_OWNERS", "").split(",") if e.strip()}
+    done = []
+    for u in store.list() if want else []:
+        if (u.email or "").lower() in want and not u.is_admin:
+            store.set_fields(u.id, is_admin=1)
+            done.append(u.email)
+    return done
 
 
 # ---------------------------------------------------------------------------

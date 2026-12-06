@@ -48,3 +48,15 @@ def test_a_run_can_be_stopped_between_tiles():
 def main_app():
     from app.main import app
     return app
+
+
+def test_owners_named_in_the_env_need_no_credits(monkeypatch):
+    from app.core import auth
+    store = auth.get_auth_store()
+    store.create("first@example.com", "First", "a-long-password-1")          # the first account is the owner
+    u = store.create("second@example.com", "Second", "a-long-password-2")
+    assert not store.get(u.id).is_admin
+    monkeypatch.setenv("SYNTRA_OWNERS", "first@example.com, SECOND@example.com")
+    assert auth.promote_owners(store) == ["second@example.com"]
+    assert store.get(u.id).is_admin
+    assert auth.promote_owners(store) == []

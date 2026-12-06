@@ -490,3 +490,11 @@ floors; model weights never go in git.
 - A source the user may use can always be added there: an imagery service URL
   (`from-basemap` `custom`, which refuses Esri/Google/Bing hosts) or Upload a
   GeoTIFF of this area. The panel never ends on a dead button.
+
+## 20. Owners never pay
+
+- An owner (`is_admin`) is never charged (`_charge` checks `auth.is_owner`) and
+  the badge shows runs, not credits. The first account is the owner; more
+  owners come only from `SYNTRA_OWNERS` in the machine's .env
+  (`promote_owners`, applied when the account store opens), never from the
+  interface, so no account can promote itself.
