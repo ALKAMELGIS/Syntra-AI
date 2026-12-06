@@ -327,15 +327,15 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
       {mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
 
       {mode !== "basemap" && <div className="run-dock">
-      {(aoiOff || (aoiPartly && mode !== "batch")) && onRunArea && (
+      {aoiPartly && mode !== "batch" && onRunArea && (
         <div className="run-area-note">
-          <span>{aoiOff ? "The drawn area is off the image: a model needs imagery there" : "Part of the drawn area is off the image"}</span>
+          <span>Part of the drawn area is off the image</span>
           <button type="button" className="quiet-button" disabled={areaBusy} onClick={buildingsInArea}>
             {areaBusy ? "Getting buildings…" : "Buildings in the area · Overture"}
           </button>
-          {areaErr && <span className="train-error">{areaErr}</span>}
         </div>
       )}
+      {areaErr && <p className="train-error">{areaErr}</p>}
       {mode !== "batch" && estimate && !running && (
         <p className="run-estimate mono" title={estimate.seconds == null ? "The time shows after this model has run once on this computer" : `Measured on this computer (${estimate.device})`}>
           {[estimate.area_km2 != null ? fmtAreaKm2(estimate.area_km2, estimate.area_km2 < 10 ? 2 : 0) : null,
@@ -343,9 +343,20 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
             estimate.credits ? `${estimate.credits.toLocaleString("en-US")} credits` : null].filter(Boolean).join(" · ")}
         </p>
       )}
-      <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
-        {running ? "Running…" : <><IconPlay /> Run prediction</>}
-      </button>
+      {aoiOff && onRunArea && mode !== "batch" ? (
+        <>
+          <button className="run-button" disabled={areaBusy} onClick={buildingsInArea}>
+            {areaBusy ? "Getting buildings…" : <><IconPlay /> Buildings in the drawn area</>}
+          </button>
+          <button type="button" className="link-button run-image-instead" disabled={!canRun} onClick={handleRunClick}>
+            {running ? "Running on the image…" : `Run the models on ${image?.filename || "the image"} instead`}
+          </button>
+        </>
+      ) : (
+        <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
+          {running ? "Running…" : <><IconPlay /> Run prediction</>}
+        </button>
+      )}
       </div>}
     </div>
   );

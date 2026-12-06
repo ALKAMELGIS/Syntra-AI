@@ -78,6 +78,7 @@ def _run_job(job_id: str, req: PredictRequest):
         total_ref = {"n": None}
 
         def progress(done, total):
+            _check_stop(job_id)
             # done is None for an empty tile skipped before inference
             if done is not None:
                 processed["n"] = done
@@ -133,10 +134,39 @@ def _run_job(job_id: str, req: PredictRequest):
             tiles_processed=result.tiles_processed, detection_count=result.final_detection_count,
             duration_seconds=result.duration_seconds, device=result.device_used,
         )
+    except RunStopped:
+        jobs.update(job_id, status="interrupted", error="Stopped", stopping=False)
+        _STOP.discard(job_id)
+        _refund(job_id)
     except Exception as exc:
         jobs.update(job_id, status="error", error=plain_error(exc))
         record_run(settings.DATA_DIR, req.model_id, status="error")
         _refund(job_id)
+
+
+_STOP: set[str] = set()                     # runs the user asked to stop
+
+
+class RunStopped(RuntimeError):
+    pass
+
+
+def _check_stop(job_id: str) -> None:
+    if job_id in _STOP:
+        raise RunStopped("Stopped")
+
+
+@router.post("/{job_id}/stop")
+def stop_run(job_id: str):
+    """Stop a run between tiles: it ends as interrupted, its partial results are not kept."""
+    job = get_store().get(job_id, KIND)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Unknown job_id")
+    if job.get("status") in ("completed", "error", "interrupted"):
+        return {"job_id": job_id, "status": job["status"]}
+    _STOP.add(job_id)
+    get_store().update(job_id, stopping=True)
+    return {"job_id": job_id, "status": "stopping"}
 
 
 def plain_error(exc: Exception) -> str:
@@ -247,6 +277,7 @@ def _run_segmentation_job(job_id: str, req: PredictRequest, pack) -> None:
         jobs.update(job_id, aoi_area_m2=aoi.area_m2)
 
     def progress(done, total):
+        _check_stop(job_id)
         jobs.update(job_id, tiles_processed=done, tiles_total=total)
 
     meta = get_metadata(req.model_id)

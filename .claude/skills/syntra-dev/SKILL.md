@@ -465,3 +465,15 @@ floors; model weights never go in git.
   duplicate, use as labels, export, remove, move. Don't give one kind its own
   smaller menu. The area of interest is `key: "aoi"`, `isAoi: true`, shown
   under Drawn, drawn dashed; Remove clears it (`onAoiChange(null)`).
+
+## 18. Results come fast, and a long run can be stopped
+
+- Run with an area drawn off the image: the main button gets the buildings in
+  that area (open data, seconds); running the models on the image becomes the
+  secondary link. Never start a 15-minute whole-image run for an area the
+  user drew elsewhere.
+- Overture: read only the release's files whose extent touches the box
+  (`overture_files`, its STAC items, indexed once per release), never a scan
+  of all ~500.
+- Every running run has Stop (`POST /api/predict/{id}/stop`): checked between
+  tiles, ends as interrupted with "Stopped".

@@ -235,6 +235,37 @@ def overture_release(get=_get) -> str:
     return rels[-1]
 
 
+def overture_files(rel: str, bbox, cache: Path, get=_get) -> list[str] | None:
+    """The release's building files whose extent touches the box, from its STAC items
+    (one small JSON per file, read once per release and kept). None: no index, read all."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    idx = Path(cache) / "overture" / rel / "files.json"
+    if idx.exists():
+        files = json.loads(idx.read_text(encoding="utf-8"))
+    else:
+        base = f"https://stac.overturemaps.org/{rel}/buildings/building/"
+        try:
+            col = json.loads(get(base + "collection.json", timeout=30))
+            hrefs = [urllib.parse.urljoin(base, l["href"]) for l in col.get("links", []) if l.get("rel") == "item"]
+            if not hrefs:
+                return None
+
+            def one(h):
+                it = json.loads(get(h, timeout=30))
+                aws = (it.get("assets") or {}).get("aws", {}).get("href", "")
+                key = aws.split(".amazonaws.com/", 1)[-1]
+                return {"bbox": it["bbox"], "path": f"s3://overturemaps-us-west-2/{key}"}
+            with ThreadPoolExecutor(16) as pool:
+                files = list(pool.map(one, hrefs))
+        except (FootprintError, ValueError, KeyError):
+            return None
+        idx.parent.mkdir(parents=True, exist_ok=True)
+        idx.write_text(json.dumps(files), encoding="utf-8")
+    w, s, e, n = bbox
+    return [f["path"] for f in files if not (f["bbox"][2] < w or f["bbox"][0] > e or f["bbox"][3] < s or f["bbox"][1] > n)]
+
+
 def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
     import importlib
     importlib.invalidate_caches()                        # installed from the interface while running
@@ -248,11 +279,14 @@ def fetch_overture(bbox, cache: Path, get=_get, progress=None) -> list[dict]:
     hit = Path(cache) / "overture" / rel / (hashlib.sha1(json.dumps([round(v, 6) for v in bbox]).encode()).hexdigest()[:16] + ".json")
     if hit.exists():                                     # the same box from this release: no second scan
         return json.loads(hit.read_text(encoding="utf-8"))
+    # only the files whose extent touches the box (a few of the release's ~500), not a scan of all
+    files = overture_files(rel, bbox, cache, get)
+    src = ("[" + ",".join("'" + f.replace("'", "") + "'" for f in files) + "]" if files else
+           f"'s3://overturemaps-us-west-2/release/{rel}/theme=buildings/type=building/*'")
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
-    rows = con.execute(
-        f"SELECT ST_AsGeoJSON(geometry), height, num_floors FROM read_parquet("
-        f"'s3://overturemaps-us-west-2/release/{rel}/theme=buildings/type=building/*', hive_partitioning=1) "
+    rows = [] if files == [] else con.execute(
+        f"SELECT ST_AsGeoJSON(geometry), height, num_floors FROM read_parquet({src}, hive_partitioning=1) "
         "WHERE bbox.xmin <= ? AND bbox.xmax >= ? AND bbox.ymin <= ? AND bbox.ymax >= ?", [e, w, n, s]).fetchall()
     out = []
     for g, h, fl in rows:

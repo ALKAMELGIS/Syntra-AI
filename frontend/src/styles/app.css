@@ -2731,3 +2731,4 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .analysis-remove:hover { background: var(--hover-bg); color: var(--text); }
 .analysis-remove svg { font-size: var(--fs-14); }
 .leaflet-container .fallback-tile { mix-blend-mode: plus-lighter; }
+.run-image-instead { display: block; width: 100%; margin-top: 8px; font-size: var(--fs-12); text-align: center; }

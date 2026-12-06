@@ -85,7 +85,7 @@ function JobRow({ entry, color, shown, onReview, onRemove }) {
   else if (running) meta = job.tiles_total
     ? `${job.tiles_processed ?? 0}/${job.tiles_total}${job.eta_seconds ? ` · ${formatDuration(job.eta_seconds)} left` : ""}`
     : "Running";
-  else if (job.status === "interrupted") meta = "Interrupted";
+  else if (job.status === "interrupted") meta = job.error === "Stopped" ? "Stopped" : "Interrupted";
   else meta = "Failed";
 
   return (
@@ -110,7 +110,10 @@ function JobRow({ entry, color, shown, onReview, onRemove }) {
         {job.result?.summary?.tree_candidates != null && (
           <span className="analysis-meta mono" title="Estimated tree crowns">{job.result.summary.tree_candidates} trees</span>
         )}
-        <span className="analysis-meta mono">{meta}</span>
+        <span className="analysis-meta mono">{job.stopping ? "Stopping…" : meta}</span>
+        {running && job.job_id && !job.stopping && (
+          <button type="button" className="link-button analysis-review" onClick={() => api.stopRun(job.job_id).catch(() => {})}>Stop</button>
+        )}
         {f1 != null && job.status === "completed" && <span className="analysis-meta mono" title="F1 on your accuracy areas">F1 {f1.toFixed(2)}</span>}
         {unvalidated && <span className="model-unchecked" title="Not yet checked on your imagery" aria-label="Not yet checked on your imagery" />}
         {onReview && job.status === "completed" && !job.result?.summary && job.result?.final_detection_count > 0 && (

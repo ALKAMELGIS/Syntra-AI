@@ -28,3 +28,23 @@ def test_restart_exits_with_the_restart_code(monkeypatch):
     monkeypatch.setenv("SYNTRA_ALLOW_ENV_ACTIONS", "1")
     r = TestClient(main.app).post("/api/engine/restart")
     assert r.status_code == 200 and exits == [main.RESTART_CODE]
+
+
+def test_a_run_can_be_stopped_between_tiles():
+    import pytest
+
+    from app.api import predict
+    from app.core.jobs import get_store
+    c = TestClient(main_app())
+    get_store().create(predict.KIND, job_id="stop-me", model_id="x", status="processing")
+    r = c.post("/api/predict/stop-me/stop")
+    assert r.status_code == 200 and r.json()["status"] == "stopping"
+    with pytest.raises(predict.RunStopped):
+        predict._check_stop("stop-me")
+    assert c.post("/api/predict/nope/stop").status_code == 404
+    predict._STOP.discard("stop-me")
+
+
+def main_app():
+    from app.main import app
+    return app

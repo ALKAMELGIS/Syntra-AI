@@ -282,3 +282,22 @@ def test_deleting_an_image_keeps_its_labels(site):
     assert c.delete(f"/api/images/library/{folder}").status_code == 200
     assert all(e.get("image_id") != img["image_id"] for e in c.get("/api/images").json())
     assert len(store.load_annotations(entry["path"])) == 1
+
+
+def test_overture_reads_only_the_files_that_touch_the_box(tmp_path):
+    base = "https://stac.overturemaps.org/2026-11-18.0/buildings/building/"
+    items = {f"{base}0000{i}/0000{i}.json": {"bbox": bb, "assets": {"aws": {"href": f"https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-11-18.0/theme=buildings/type=building/part-{i}.parquet"}}}
+             for i, bb in enumerate([[-180, -85, -86, 14], [50, 20, 60, 30], [54.0, 24.0, 54.5, 24.6]])}
+    calls = []
+
+    def get(url, timeout=120, data=None):
+        calls.append(url)
+        if url.endswith("collection.json"):
+            return json.dumps({"links": [{"rel": "item", "href": u.replace(base, "./")} for u in items]}).encode()
+        return json.dumps(items[url]).encode()
+    files = fp.overture_files("2026-11-18.0", [54.36, 24.45, 54.38, 24.47], tmp_path, get)
+    assert files == ["s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/part-1.parquet",
+                     "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/part-2.parquet"]
+    n = len(calls)
+    assert fp.overture_files("2026-11-18.0", [-175.35, -21.1, -175.34, -21.09], tmp_path, get)[0].endswith("part-0.parquet")
+    assert len(calls) == n                                   # the index is kept per release
