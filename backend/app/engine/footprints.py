@@ -323,13 +323,22 @@ def fetch(source: str, bbox, cache: Path, get=_get, progress=None) -> list[dict]
 
 
 # ------------------------------------------------------------------ a run
-def run_footprints(model_id: str, bbox, out_dir: Path, cache: Path, get=_get, progress=None) -> dict:
-    """A results layer like a model's: <model_id>.geojson and its manifest."""
+def run_footprints(model_id: str, bbox, out_dir: Path, cache: Path, get=_get, progress=None, within=None) -> dict:
+    """A results layer like a model's: <model_id>.geojson and its manifest.
+
+    within: a lon/lat shapely geometry (an image's own footprint): buildings whose
+    middle is outside it are left out, so a rotated image doesn't collect the
+    buildings in the corners of its bounding box."""
     from app.engine.measure import measure_features
 
     t0 = time.time()
     source = MODEL_SOURCE[model_id]
     feats = fetch(source, bbox, cache, get=get, progress=progress)
+    if within is not None and not within.is_empty:
+        from shapely.geometry import shape
+        from shapely.prepared import prep
+        inside = prep(within)
+        feats = [f for f in feats if inside.contains(shape(f["geometry"]).representative_point())]
     out_dir.mkdir(parents=True, exist_ok=True)
     gj = out_dir / f"{model_id}.geojson"
     fc = measure_features({"type": "FeatureCollection", "features": feats})

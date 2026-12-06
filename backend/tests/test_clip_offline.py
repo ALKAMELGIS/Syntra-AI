@@ -57,3 +57,20 @@ def test_an_area_off_the_image_is_refused(client, img):
     r = client.post(f"/api/images/{img['image_id']}/clip", json={"geometry": far})
     assert r.status_code == 422 and "off this image" in r.json()["detail"]
     assert client.post("/api/images/nope/clip", json={"geometry": far}).status_code == 404
+
+
+def test_a_rotated_image_footprint_is_not_its_box(tmp_path):
+    """Only the image's own pixels: a diamond inside its square keeps the middle, not the corners."""
+    from rasterio.transform import from_origin
+
+    from app.engine.clip import valid_footprint_wgs84
+    yy, xx = np.mgrid[0:200, 0:200]
+    diamond = (abs(xx - 100) + abs(yy - 100)) <= 100
+    p = tmp_path / "rot.tif"
+    with rasterio.open(p, "w", driver="GTiff", width=200, height=200, count=1, dtype="uint8", nodata=0,
+                       crs="EPSG:32640", transform=from_origin(300000, 2800000, 1, 1)) as f:
+        f.write((diamond * 200).astype(np.uint8), 1)
+    fp = valid_footprint_wgs84(str(p))
+    from shapely.geometry import Point
+    mid, corner = _ll(300100, 2799900), _ll(300005, 2799995)
+    assert fp.contains(Point(*mid)) and not fp.contains(Point(*corner))

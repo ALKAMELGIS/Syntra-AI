@@ -199,8 +199,16 @@ def _run_footprints_job(job_id: str, req: PredictRequest) -> None:
     from app.engine.footprints import run_footprints
 
     jobs = get_store()
+    within = None
+    if req.image_id:                                   # only where the image has pixels
+        e = find_entry_by_image_id(settings.UPLOAD_DIR, req.image_id)
+        try:
+            from app.engine.clip import valid_footprint_wgs84
+            within = valid_footprint_wgs84(e["path"]) if e else None
+        except Exception:  # noqa: BLE001 - no footprint: the box
+            within = None
     result = run_footprints(req.model_id, req.bbox, settings.RESULTS_DIR / job_id, cache_dir(),
-                            progress=lambda d, t: jobs.update(job_id, tiles_processed=d, tiles_total=t))
+                            progress=lambda d, t: jobs.update(job_id, tiles_processed=d, tiles_total=t), within=within)
     jobs.update(job_id, status="completed", result=result, eta_seconds=0)
     record_run(settings.DATA_DIR, req.model_id, status="completed", tiles_processed=1,
                detection_count=result["final_detection_count"], duration_seconds=result["duration_seconds"], device="none")

@@ -72,3 +72,23 @@ def clip_to_area(src_path: str, geometry: dict, dest: Path) -> dict:
 
 def _overlaps(win, ds) -> bool:
     return not (win.col_off >= ds.width or win.row_off >= ds.height or win.col_off + win.width <= 0 or win.row_off + win.height <= 0)
+
+
+def valid_footprint_wgs84(path: str, max_side: int = 1024):
+    """Where the image has pixels, as a lon/lat shapely geometry (a rotated or
+    irregular image is not its bounding box). Read from a reduced mask."""
+    import rasterio
+    from rasterio.features import shapes
+    from rasterio.warp import transform_geom
+    from shapely.geometry import shape
+    from shapely.ops import unary_union
+
+    with rasterio.open(path) as ds:
+        if ds.crs is None:
+            return None
+        f = max(1, int(max(ds.width, ds.height) / max_side))
+        h, w = max(1, ds.height // f), max(1, ds.width // f)
+        m = ds.dataset_mask(out_shape=(h, w))
+        tf = ds.transform * ds.transform.scale(ds.width / w, ds.height / h)
+        polys = [shape(transform_geom(ds.crs, "EPSG:4326", g)) for g, v in shapes((m > 0).astype("uint8"), transform=tf) if v == 1]
+    return unary_union(polys).buffer(0) if polys else None
