@@ -165,7 +165,7 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
                   <div className="gal-confirm" role="alertdialog" aria-label="Delete image">
                     <span>{!all ? `Delete ${extra.length} duplicate${extra.length > 1 ? "s" : ""}?` : e.copies.length > 1 ? `Delete all ${e.copies.length} copies?` : "Delete this image?"}</span>
                     <span className="mono gal-confirm-sub">
-                      {fmtBytes(size) || "0 MB"}{!all ? ` · keeps the ${keep.labels ? `labelled copy (${keep.labels})` : "newest copy"}` : ""}
+                      {fmtBytes(size) || "0 MB"}{!all ? ` · keeps ${keep.labels ? `${keep.labels.toLocaleString("en-US")} labels` : "the newest"}` : ""}
                     </span>
                     {lose > 0 && <span className="gal-confirm-warn">{lose.toLocaleString("en-US")} labels go too · saved dataset versions stay</span>}
                     <div>
