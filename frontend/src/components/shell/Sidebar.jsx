@@ -54,6 +54,9 @@ function useRunEstimate(image, selectedModels, aoi) {
 
 export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, onRunArea, running, hasAoi = false, onClearAoi, aoi = null }) {
   const optimizing = useOptimizeJob(image, onImageUploaded);
+  const fileInput = useRef(null);
+  const batchInput = useRef(null);
+  const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
   // A Run covers the drawn area when there is one on the image, else the whole image
   const aoiOnImage = (() => {
     const pts = [];
@@ -65,9 +68,6 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
     return !(Math.max(...xs) < b.west || Math.min(...xs) > b.east || Math.max(...ys) < b.south || Math.min(...ys) > b.north);
   })();
   const estimate = useRunEstimate(image, selectedModels, aoiOnImage ? aoi : null);
-  const fileInput = useRef(null);
-  const batchInput = useRef(null);
-  const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragOver, setDragOver] = useState(false);
