@@ -205,6 +205,7 @@ export const api = {
   googleBasemap: () => request(`${BASE}/basemaps/google`).then(handle),
   googleBasemapSave: (key) => request(`${BASE}/basemaps/google`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }).then(handle),
   basemapSources: () => request(`${BASE}/images/basemap-sources`).then(handle),
+  clipImage: (imageId, body) => request(`${BASE}/images/${imageId}/clip`, json(body)).then(handle),
   fromBasemap: (body) => request(`${BASE}/images/from-basemap`, json(body)).then(handle),
   georefFit: (imageId, body) => request(`${BASE}/images/${imageId}/georef/fit`, json(body)).then(handle),
   georefAuto: (imageId, body) => request(`${BASE}/images/${imageId}/georef/auto`, json(body)).then(handle),

@@ -197,6 +197,55 @@ async def from_basemap(body: FromBasemap, request: Request, background_tasks: Ba
     return _fresh(_claim(entry, request))
 
 
+class ClipRequest(BaseModel):
+    geometry: dict                        # GeoJSON Polygon / MultiPolygon, lon/lat
+    name: str | None = None
+
+
+@router.post("/{image_id}/clip")
+async def clip_image(image_id: str, body: ClipRequest, request: Request, background_tasks: BackgroundTasks):
+    """The drawn area cut out of one of your images, saved as a new GeoTIFF in the library."""
+    import datetime
+
+    from app.core.auth import can_see_any
+    from app.engine.clip import ClipError, clip_to_area
+
+    entry = find_entry_by_image_id(settings.UPLOAD_DIR, image_id)
+    if entry is None or not can_see_any(request, entry.get("owners")):
+        raise HTTPException(status_code=404, detail="Unknown image")
+    if body.geometry.get("type") not in ("Polygon", "MultiPolygon"):
+        raise HTTPException(status_code=422, detail="Draw an area (a polygon)")
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
+    stem = Path(entry.get("filename") or "image").stem
+    filename = safe_filename(f"{(body.name or (stem + '-area')).strip()}-{stamp}.tif")
+    new_id = str(uuid.uuid4())
+    dest = _library_path(new_id, filename)
+    try:
+        info = await run_in_threadpool(clip_to_area, entry["path"], body.geometry, dest)
+    except ClipError as exc:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=422, detail=str(exc))
+    out = await _register(dest, filename, new_id, background_tasks)
+    out.update(source=f"clip:{image_id}", clip=info)
+    _save_dict(dest, out)
+    return _fresh(_claim(out, request))
+
+
+@router.get("/{image_id}/download")
+def download_image(image_id: str, request: Request):
+    """The library copy itself, to save on this computer."""
+    from fastapi.responses import FileResponse
+
+    from app.core.auth import can_see_any
+    entry = find_entry_by_image_id(settings.UPLOAD_DIR, image_id)
+    if entry is None or not can_see_any(request, entry.get("owners")):
+        raise HTTPException(status_code=404, detail="Unknown image")
+    p = Path(entry["path"])
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="The file is gone")
+    return FileResponse(p, media_type="image/tiff", filename=entry.get("filename") or p.name)
+
+
 @router.post("/picture")
 async def from_picture(request: Request, background_tasks: BackgroundTasks, file: UploadFile,
                        world: UploadFile | None = None, prj: UploadFile | None = None, aux: UploadFile | None = None,

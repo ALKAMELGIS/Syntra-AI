@@ -477,3 +477,13 @@ floors; model weights never go in git.
   of all ~500.
 - Every running run has Stop (`POST /api/predict/{id}/stop`): checked between
   tiles, ends as interrupted with "Stopped".
+
+## 19. Export to GeoTIFF (the area layer)
+
+- The area of interest's menu has Export to GeoTIFF: your library images that
+  touch it are cut (`app/engine/clip.py`: same CRS and pixels, internal mask
+  outside the polygon, block by block), or your organisation's imagery service
+  is saved (`from-basemap` with `org`). Both land in Images, with Download
+  (`GET /api/images/{id}/download`).
+- Esri and Google basemaps are listed but off ("display only"). Never add a
+  way to export or analyse their tiles, whatever it is called.

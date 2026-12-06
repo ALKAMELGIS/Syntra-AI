@@ -49,6 +49,9 @@ export default function ImageLibrary({ open, onClose, onSelectImage, currentImag
     if (!open) return;
     setError(null);
     api.listImages().then(setEntries).catch((err) => setError(err.message));
+    const again = () => api.listImages().then(setEntries).catch(() => {});
+    window.addEventListener("syntra:library-changed", again);       // e.g. an area exported to GeoTIFF
+    return () => window.removeEventListener("syntra:library-changed", again);
   }, [open]);
 
   const cards = useMemo(() => {

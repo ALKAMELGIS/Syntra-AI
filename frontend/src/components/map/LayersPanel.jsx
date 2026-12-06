@@ -1,3 +1,4 @@
+import ExportGeotiff from "./ExportGeotiff.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { fmtAreaKm2 } from "../../lib/prefs.js";
 import {
@@ -355,6 +356,10 @@ export default function LayersPanel({
     const l = all.find((x) => x.key === page.key);
     if (l) return <section className="layers-panel" aria-label="Layers" ref={ref}><SymbologyPanel layer={l} onPatch={(p) => onPatch(l.key, p)} onBack={back} onClose={onClose} /></section>;
   }
+  if (page?.kind === "geotiff") {
+    const l = all.find((x) => x.key === page.key);
+    if (l) return <section className="layers-panel" aria-label="Export to GeoTIFF" ref={ref}><ExportGeotiff layer={l} image={image} onBack={back} onClose={onClose} /></section>;
+  }
   if (page?.kind === "raster" && image?.image_id) {
     return <section className="layers-panel" aria-label="Layers" ref={ref}><RasterProps image={image} imageLayer={imageLayer} onImageLayer={onImageLayer} onBack={back} onClose={onClose} /></section>;
   }
@@ -385,6 +390,7 @@ export default function LayersPanel({
         { label: "Measure accuracy", Icon: IconCheck, disabled: !!l.task, run: () => { onScore(l.key); setPage({ kind: "vector", key: l.key }); } },
       ] : []),
       { label: "Export GeoJSON", Icon: IconDownload, hint: l.shown.length, run: () => downloadGeojson(l.name, l.shown) },
+      ...(l.isAoi ? [{ label: "Export to GeoTIFF", Icon: IconDownload, run: () => setPage({ kind: "geotiff", key: l.key }) }] : []),
       { label: "Remove", Icon: IconTrash, danger: true, run: () => onRemove(l.key) },
       "-",
       { label: "Move up", Icon: IconArrowUp, disabled: i === 0, run: () => onMove(l.key, -1) },

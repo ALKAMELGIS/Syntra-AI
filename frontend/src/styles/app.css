@@ -2732,3 +2732,15 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .analysis-remove svg { font-size: var(--fs-14); }
 .leaflet-container .fallback-tile { mix-blend-mode: plus-lighter; }
 .run-image-instead { display: block; width: 100%; margin-top: 8px; font-size: var(--fs-12); text-align: center; }
+
+/* --- Export to GeoTIFF (area layer) --- */
+.gx { display: grid; gap: 4px; padding: 8px 12px 12px; }
+.gx .lp-group-label { margin: 4px 0; }
+.gx-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-13); color: var(--text); cursor: pointer; }
+.gx-row.off { color: var(--text-muted); cursor: default; }
+.gx-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-meta { font-size: var(--fs-11); color: var(--text-muted); }
+.gx-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; text-decoration: none; }
+.gx-done { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-top: 8px; font-size: var(--fs-13); }
+.gx-done .gx-go, .gx-done .gx-note { grid-column: 1 / -1; }
+.gx-note { margin: 4px 0 0; font-size: var(--fs-12); color: var(--text-dim); }
