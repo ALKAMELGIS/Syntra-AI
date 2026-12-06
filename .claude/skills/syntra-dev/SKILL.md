@@ -379,6 +379,10 @@ floors; model weights never go in git.
 
 ## 11. Open building footprints
 
+- Switched off in the interface by the owner (`OPEN_BUILDINGS = false` in
+  `frontend/src/lib/features.js`); the engine, API and tests stay, so the
+  flag brings it back. Don't show open-data entries anywhere while it is off.
+
 - Buildings from open datasets (`app/engine/footprints.py`: Microsoft,
   OpenStreetMap, Overture) are *downloaded, not detected*. They run as
   `footprints_<source>` entries in the catalog (`model_type: "footprints"`),

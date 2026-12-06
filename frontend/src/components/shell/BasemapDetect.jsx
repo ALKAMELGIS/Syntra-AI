@@ -1,6 +1,7 @@
 // Source image > Basemap: draw an area, pick what to find, Run. The imagery comes
 // from the organisation's service (SYNTRA_IMAGERY_URL on the engine) or one pasted
 // here, at the finest zoom that fits; then the model runs on it.
+import { OPEN_BUILDINGS } from "../../lib/features.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../api/client.js";
 import { IconPlay, IconRectangle, IconUpload } from "../ui/Icons.jsx";
@@ -32,7 +33,7 @@ export default function BasemapDetect({ aoi, models, onImage, onRun, onRunArea, 
   const setUrl = (v) => { setUrlState(v); try { localStorage.setItem(URL_KEY, v); } catch { /* private mode */ } };
 
   // open buildings first: they need no imagery, so they work on any drawn area
-  const runnable = (models || []).filter((m) => m.status === "ready" || m.status === "validation")
+  const runnable = (models || []).filter((m) => (m.status === "ready" || m.status === "validation") && (OPEN_BUILDINGS || m.model_type !== "footprints"))
     .sort((a, b) => Number(b.model_type === "footprints") - Number(a.model_type === "footprints"));
   useEffect(() => {
     if (model && runnable.some((m) => m.model_id === model)) return;

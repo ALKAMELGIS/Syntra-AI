@@ -2,6 +2,7 @@ import BasemapDetect from "./BasemapDetect.jsx";
 import RasterHealth from "../images/RasterHealth.jsx";
 import ModelList from "../detection/ModelList.jsx";
 import OpenBuildings from "../detection/OpenBuildings.jsx";
+import { OPEN_BUILDINGS } from "../../lib/features.js";
 import LocalBrowser from "../images/LocalBrowser.jsx";
 import InfoNote, { splitMessage } from "../ui/InfoNote.jsx";
 import { useOptimizeJob } from "../detection/OptimizeNote.jsx";
@@ -340,10 +341,10 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         imageGsd={image?.health?.gsd_m ?? null}
       />
 
-      {mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
+      {OPEN_BUILDINGS && mode !== "basemap" && mode !== "batch" && image && <OpenBuildings image={image} onRun={onRun} onTrain={onTrain} running={running} />}
 
       {mode !== "basemap" && <div className="run-dock">
-      {aoiPartly && mode !== "batch" && onRunArea && (
+      {OPEN_BUILDINGS && aoiPartly && mode !== "batch" && onRunArea && (
         <div className="run-area-note">
           <span>Part of the drawn area is off the image</span>
           <button type="button" className="quiet-button" disabled={areaBusy} onClick={buildingsInArea}>
@@ -352,10 +353,10 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </div>
       )}
       {areaErr && <p className="train-error">{areaErr}</p>}
-      {mode !== "batch" && image && !aoiOff && (
+      {mode !== "batch" && image && (
         <div className="run-scope">
           <span className={`run-scope-dot ${aoiOnImage ? "area" : ""}`} aria-hidden="true" />
-          <span>{aoiOnImage ? (aoiPartly ? "Drawn area, on the image" : "Drawn area") : "Whole image"}</span>
+          <span>{aoiOnImage ? (aoiPartly ? "Drawn area, on the image" : "Drawn area") : aoiOff ? "Whole image · the drawn area is off it" : "Whole image"}</span>
           {aoiOnImage && onClearAoi && <button type="button" className="link-button" onClick={onClearAoi}>Whole image</button>}
         </div>
       )}
@@ -366,7 +367,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
             estimate.credits ? `${estimate.credits.toLocaleString("en-US")} credits` : null].filter(Boolean).join(" · ")}
         </p>
       )}
-      {aoiOff && onRunArea && mode !== "batch" ? (
+      {OPEN_BUILDINGS && aoiOff && onRunArea && mode !== "batch" ? (
         <>
           <button className="run-button" disabled={areaBusy} onClick={buildingsInArea}>
             {areaBusy ? "Getting buildings…" : <><IconPlay /> Buildings in the drawn area</>}
