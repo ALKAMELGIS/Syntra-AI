@@ -2744,3 +2744,5 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .gx-done { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-top: 8px; font-size: var(--fs-13); }
 .gx-done .gx-go, .gx-done .gx-note { grid-column: 1 / -1; }
 .gx-note { margin: 4px 0 0; font-size: var(--fs-12); color: var(--text-dim); }
+.gx-url { margin: 0 0 4px 24px; width: calc(100% - 24px); }
+.gx-upload { justify-self: start; margin-top: 4px; font-size: var(--fs-12); }

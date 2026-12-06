@@ -487,3 +487,6 @@ floors; model weights never go in git.
   (`GET /api/images/{id}/download`).
 - Esri and Google basemaps are listed but off ("display only"). Never add a
   way to export or analyse their tiles, whatever it is called.
+- A source the user may use can always be added there: an imagery service URL
+  (`from-basemap` `custom`, which refuses Esri/Google/Bing hosts) or Upload a
+  GeoTIFF of this area. The panel never ends on a dead button.

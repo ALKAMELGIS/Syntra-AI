@@ -175,6 +175,13 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
     setAreaBusy(false);
   }
 
+  // "Upload a GeoTIFF of this area" from elsewhere (Export to GeoTIFF)
+  useEffect(() => {
+    const up = () => { setMode("single"); setTimeout(() => fileInput.current?.click(), 0); };
+    window.addEventListener("syntra:upload", up);
+    return () => window.removeEventListener("syntra:upload", up);
+  }, []);
+
   function handleRunClick() {
     if (mode === "single") {
       onRun([image]);

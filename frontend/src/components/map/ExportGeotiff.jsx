@@ -21,6 +21,7 @@ export default function ExportGeotiff({ layer, image, onBack, onClose }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [done, setDone] = useState(null);
+  const [url, setUrl] = useState(() => { try { return localStorage.getItem("syntra_imagery_url") || ""; } catch { return ""; } });
   useEffect(() => {
     api.listImages().then((l) => {
       const hit = (l || []).filter((e) => bbox && touches(bbox, e.bounds_wgs84));
@@ -30,16 +31,19 @@ export default function ExportGeotiff({ layer, image, onBack, onClose }) {
     api.basemapSources().then((r) => {
       const o = (r.sources || []).find((s) => s.id === "org");
       setOrg(o || null);
-      setPick((p) => p || (o ? "org" : null));
+      setPick((p) => p || (o ? "org" : "url"));
     }).catch(() => setOrg(null));
   }, []);
 
   async function run() {
     setBusy(true); setErr(null); setDone(null);
     try {
-      const out = pick === "org"
-        ? await api.fromBasemap({ source: "org", bbox, name: `${org.label || "imagery"}-area` })
-        : await api.clipImage(pick.slice(4), { geometry });
+      let out;
+      if (pick === "org") out = await api.fromBasemap({ source: "org", bbox, name: `${org.label || "imagery"}-area` });
+      else if (pick === "url") {
+        try { localStorage.setItem("syntra_imagery_url", url.trim()); } catch { /* private mode */ }
+        out = await api.fromBasemap({ source: "custom", url: url.trim(), bbox, name: "imagery-area" });
+      } else out = await api.clipImage(pick.slice(4), { geometry });
       setDone(out);
       window.dispatchEvent(new Event("syntra:library-changed"));
     } catch (e) { setErr(e.status === 404 ? "Engine out of date · Restart engine" : e.detail || e.message); }
@@ -67,8 +71,17 @@ export default function ExportGeotiff({ layer, image, onBack, onClose }) {
                meta={e.raster_meta?.gsd_x_m ? `${Math.round(e.raster_meta.gsd_x_m * 100)} cm` : ""} />
         ))}
         {org && <Row id="org" name={org.label || "Imagery service"} meta={`z${org.max_zoom}`} />}
+        <Row id="url" name="Imagery service you may use" meta="URL" />
+        {pick === "url" && (
+          <input className="train-input gx-url" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false}
+                 placeholder="https://…/MapServer or …/{z}/{y}/{x}" aria-label="Imagery service URL" />
+        )}
         <Row id="esri" name="Esri, Google basemaps" meta="display only" off />
-        {!images.length && !org && <p className="gx-note">No image of yours covers this area. Upload one, or add your organisation's imagery service in Settings.</p>}
+        {!images.length && !org && (
+          <button type="button" className="link-button gx-upload" onClick={() => window.dispatchEvent(new Event("syntra:upload"))}>
+            Upload a GeoTIFF of this area
+          </button>
+        )}
         {err && <p className="train-error">{String(err)}</p>}
         {done ? (
           <div className="gx-done">
@@ -78,7 +91,7 @@ export default function ExportGeotiff({ layer, image, onBack, onClose }) {
             <span className="gx-note">Saved in Images: open it there to detect on it</span>
           </div>
         ) : (
-          <button type="button" className="quiet-button gx-go" disabled={!pick || pick === "esri" || busy || !bbox} onClick={run}>
+          <button type="button" className="quiet-button gx-go" disabled={!pick || pick === "esri" || (pick === "url" && !url.trim()) || busy || !bbox} onClick={run}>
             <IconDownload /> {busy ? "Exporting…" : "Export GeoTIFF"}
           </button>
         )}
