@@ -2731,3 +2731,7 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .analysis-remove:hover { background: var(--hover-bg); color: var(--text); }
 .analysis-remove svg { font-size: var(--fs-14); }
 .leaflet-container .fallback-tile { mix-blend-mode: plus-lighter; }
+.lp-menu-colors { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font-size: var(--fs-13); color: var(--text); }
+.lp-menu-colors > span { margin-right: auto; }
+.lp-color { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--border-strong); cursor: pointer; }
+.lp-color.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--text); }

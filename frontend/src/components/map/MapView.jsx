@@ -147,6 +147,8 @@ export default function MapView({
   const [order, setOrder] = useState([]);                // keys, top of the list first (drawn last)
   const [removed, setRemoved] = useState({});            // key -> the geojson it was removed with
   const [aoiVisible, setAoiVisible] = useState(true);
+  const [aoiStyle, setAoiStyle] = useState(() => { try { return JSON.parse(localStorage.getItem("syntra_aoi_style")) || {}; } catch { return {}; } });
+  const patchAoiStyle = (p) => setAoiStyle((s) => { const n = { ...s, ...p }; try { localStorage.setItem("syntra_aoi_style", JSON.stringify(n)); } catch { /* private mode */ } return n; });
   const [tableOpen, setTableOpen] = useState(false);
   const [tableKey, setTableKey] = useState(null);
   const [selection, setSelection] = useState({});        // key -> Set of feature ids
@@ -430,9 +432,11 @@ export default function MapView({
         )}
         {aoi && aoiVisible && (
           <GeoJSON
-            key="aoi"
+            key={`aoi-${JSON.stringify(aoiStyle)}-${JSON.stringify(aoi).length}`}
             data={aoi}
-            style={() => ({ color: "#ffcf5c", weight: 2, fillColor: "#ffcf5c", fillOpacity: 0.08, dashArray: "6 4" })}
+            interactive={false}
+            style={() => ({ color: aoiStyle.color || "#ffcf5c", weight: 2, fillColor: aoiStyle.color || "#ffcf5c",
+                            fillOpacity: aoiStyle.fill ?? 0.08, opacity: aoiStyle.line ?? 1, dashArray: "6 4" })}
           />
         )}
         <MapToolbar
@@ -532,6 +536,7 @@ export default function MapView({
         onDuplicate={duplicateLayer} onRefine={refineLayer} onScore={scoreLayer} onToLabels={toLabels} onRemoveImage={onRemoveImage}
         allVisible={detectionsVisible} onToggleAll={onToggleDetections}
         aoi={aoi} aoiVisible={aoiVisible} onAoiVisible={setAoiVisible} aoiLabel={aoiLabel}
+        aoiStyle={aoiStyle} onAoiStyle={patchAoiStyle} onAoiRemove={() => onAoiChange?.(null)}
         image={sourceImage} imageLayer={imageLayer} onImageLayer={setImageLayer}
         onZoomImage={() => { const b = sourceImage?.bounds_wgs84; if (map && b) map.flyToBounds([[b.south, b.west], [b.north, b.east]], { padding: [40, 40], duration: 0.4 }); }}
         zoom={zoomNow} onAddFile={addFile} onAddService={addService}

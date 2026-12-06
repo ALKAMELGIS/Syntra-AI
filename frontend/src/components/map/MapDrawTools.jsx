@@ -215,11 +215,13 @@ export default function MapDrawTools({
     function onMouseUp(e) {
       if (mode === "rect" && drawState.current.start) {
         onAoiChange?.(rectToPolygon(L.latLngBounds(drawState.current.start, e.latlng)));
+        clearOverlay();                       // the area layer draws it from now on (one shape, removable)
         drawState.current.start = null;
         setMode(null);
       } else if (mode === "circle" && drawState.current.start) {
         const r = drawState.current.start.distanceTo(e.latlng);
         onAoiChange?.(circleToPolygon(drawState.current.start, r));
+        clearOverlay();
         drawState.current.start = null;
         setMode(null);
       }
@@ -228,6 +230,7 @@ export default function MapDrawTools({
     function onDblClick() {
       if (mode === "pencil" && drawState.current.points.length >= 3) {
         onAoiChange?.(polylineToPolygon(drawState.current.points));
+        clearOverlay();
         drawState.current.points = [];
         setMode(null);
       }

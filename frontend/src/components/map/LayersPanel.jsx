@@ -47,6 +47,8 @@ function Swatch({ layer }) {
 
 // The ⋯ list of a layer: a small floating menu like ArcGIS Online's. Actions
 // run at once; settings live on the layer's Properties page.
+const AOI_COLORS = ["#ffcf5c", "#e5484d", "#4cc38a", "#6ea8fe", "#ffffff"];
+
 function LayerMenu({ top, items, onClose }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -59,7 +61,15 @@ function LayerMenu({ top, items, onClose }) {
   }, [onClose]);
   return (
     <div className="lp-menu" role="menu" ref={ref} style={{ top }}>
-      {items.map((it, i) => it === "-" ? <div key={i} className="lp-menu-sep" role="separator" /> : it.slider ? (
+      {items.map((it, i) => it === "-" ? <div key={i} className="lp-menu-sep" role="separator" /> : it.colors ? (
+        <div key="colors" className="lp-menu-colors" role="group" aria-label={it.label}>
+          <span>{it.label}</span>
+          {AOI_COLORS.map((c) => (
+            <button key={c} type="button" className={`lp-color ${it.value === c ? "on" : ""}`} style={{ background: c }} aria-label={`Colour ${c}`}
+                    onClick={() => it.onPick(c)} />
+          ))}
+        </div>
+      ) : it.slider ? (
         <label key={it.label} className="lp-menu-slider">
           <span>{it.label}</span>
           <input type="range" className="gauge" min={0} max={it.max ?? 100} step={5} value={it.value}
@@ -307,7 +317,7 @@ function AddLayer({ onFile, onService, onDone }) {
 
 export default function LayersPanel({
   open, onClose, layers, onPatch, onMove, onRemove, onZoom, onTable, onDuplicate, onRefine, onScore, onToLabels, allVisible, onToggleAll,
-  aoi, aoiVisible, onAoiVisible, aoiLabel, image, imageLayer, onImageLayer, onZoomImage, onRemoveImage,
+  aoi, aoiVisible, onAoiVisible, aoiLabel, aoiStyle = {}, onAoiStyle, onAoiRemove, image, imageLayer, onImageLayer, onZoomImage, onRemoveImage,
   zoom, onAddFile, onAddService, services = [], onServicePatch, onServiceRemove,
 }) {
   const [adding, setAdding] = useState(false);
@@ -334,7 +344,7 @@ export default function LayersPanel({
     if (menu?.key === key) { setMenu(null); return; }
     // right under the ⋯ button; above it when the window has no room below
     const pr = ref.current.getBoundingClientRect(), br = e.currentTarget.getBoundingClientRect();
-    const h = key === "raster" ? 170 : services.some((x) => x.key === key) ? 140 : 350;
+    const h = key === "raster" ? 170 : key === "aoi" ? 250 : services.some((x) => x.key === key) ? 140 : 350;
     const fitsBelow = br.bottom + 4 + h <= window.innerHeight - 8;
     setMenu({ key, top: fitsBelow ? br.bottom - pr.top + 4 : Math.max(8 - pr.top, br.top - pr.top - h - 4) });
   }
@@ -392,6 +402,16 @@ export default function LayersPanel({
       { slider: true, label: "Transparency", value: Math.round((1 - sv.opacity) * 100), onChange: (v) => onServicePatch(sv.key, { opacity: 1 - v / 100 }) },
       "-",
       { label: "Remove", Icon: IconTrash, danger: true, run: () => onServiceRemove(sv.key) },
+    ];
+    else if (menu.key === "aoi" && aoi) items = [
+      { label: "Zoom to layer", Icon: IconZoomTo, run: () => onZoom(aoi.features || [aoi]) },
+      { label: "Export GeoJSON", Icon: IconDownload, run: () => downloadGeojson("area_of_interest", aoi.features || [aoi]) },
+      "-",
+      { slider: true, label: "Fill", max: 60, value: Math.round((aoiStyle.fill ?? 0.08) * 100), onChange: (v) => onAoiStyle?.({ fill: v / 100 }) },
+      { slider: true, label: "Transparency", max: 90, value: Math.round((1 - (aoiStyle.line ?? 1)) * 100), onChange: (v) => onAoiStyle?.({ line: 1 - v / 100 }) },
+      { colors: true, label: "Colour", value: aoiStyle.color || "#ffcf5c", onPick: (c) => onAoiStyle?.({ color: c }) },
+      "-",
+      { label: "Remove", Icon: IconTrash, danger: true, run: () => onAoiRemove?.() },
     ];
     else if (menu.key === "raster" && image?.image_id) items = [
       { label: "Zoom to layer", Icon: IconZoomTo, run: onZoomImage },
@@ -471,15 +491,15 @@ export default function LayersPanel({
         {aoi && (
           <div className="lp-group">
             <div className="lp-group-label">Drawn</div>
-            <div className="lp-row">
+            <div className={`lp-row ${menu?.key === "aoi" ? "on" : ""}`}>
               <button type="button" className="lp-eye" onClick={() => onAoiVisible(!aoiVisible)} aria-pressed={aoiVisible}
                       aria-label={aoiVisible ? "Hide area of interest" : "Show area of interest"}>
                 {aoiVisible ? <IconEye /> : <IconEyeOff />}
               </button>
-              <span className="lp-swatch aoi" aria-hidden="true" />
+              <span className="lp-swatch aoi" aria-hidden="true" style={aoiStyle.color ? { borderColor: aoiStyle.color } : undefined} />
               <span className={`lp-name ${aoiVisible ? "" : "dim"}`}>Area of interest</span>
               {aoiLabel && <span className="mono lp-val">{aoiLabel}</span>}
-              <button type="button" className="lp-icon" aria-label="Zoom to area of interest" title="Zoom to layer" onClick={() => onZoom(aoi.features || [aoi])}><IconZoomTo /></button>
+              {moreBtn("aoi", "area of interest")}
             </div>
           </div>
         )}
