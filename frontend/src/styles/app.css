@@ -2746,3 +2746,7 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .gx-note { margin: 4px 0 0; font-size: var(--fs-12); color: var(--text-dim); }
 .gx-url { margin: 0 0 4px 24px; width: calc(100% - 24px); }
 .gx-upload { justify-self: start; margin-top: 4px; font-size: var(--fs-12); }
+.run-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: var(--fs-12); color: var(--text-dim); }
+.run-scope .link-button { margin-left: auto; font-size: var(--fs-12); }
+.run-scope-dot { width: 8px; height: 8px; border-radius: 2px; border: 1px solid var(--text-muted); flex: none; }
+.run-scope-dot.area { border: 1.5px dashed var(--aoi); }

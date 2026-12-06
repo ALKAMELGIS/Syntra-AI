@@ -413,8 +413,12 @@ floors; model weights never go in git.
 
 ## 13. A Run never asks for a smaller area
 
-- A Run covers the whole image (the user removed "drawn area only"), so an
-  engine must not refuse an image for its size. Work at the model's own scale
+- What a Run covers is never a hidden switch: an area drawn on the image means
+  that area (the button says "Run on the drawn area", the dock shows "Drawn
+  area" with "Whole image" to clear it); no area means the whole image. The
+  owner rejected a "Drawn area only" toggle and then a Run that ignored the
+  area. An engine must not refuse an image for its size either.
+- Progress reads as "12% · 3 min left", tiles only in its tooltip. Work at the model's own scale
   (`segmentation_run`: one mask pixel per model pixel, coarser only past
   `MAX_MASK_PIXELS`), stream tiles, and keep memory bounded instead of
   asking for an area of interest. Test it with a cap lowered by monkeypatch.

@@ -54,8 +54,17 @@ function useRunEstimate(image, selectedModels, aoi) {
 
 export default function Sidebar({ models, selectedModels, onToggleModel, onModelsChanged, onTrain, image, onImageUploaded, onRun, onRunArea, running, hasAoi = false, onClearAoi, aoi = null }) {
   const optimizing = useOptimizeJob(image, onImageUploaded);
-  // a Run always covers the whole image
-  const estimate = useRunEstimate(image, selectedModels, null);
+  // A Run covers the drawn area when there is one on the image, else the whole image
+  const aoiOnImage = (() => {
+    const pts = [];
+    const walk = (c) => (typeof c?.[0] === "number" ? pts.push(c) : (c || []).forEach(walk));
+    walk(aoi?.geometry?.coordinates || aoi?.features?.[0]?.geometry?.coordinates);
+    const b = image?.bounds_wgs84;
+    if (!pts.length || !b || mode === "batch") return false;
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return !(Math.max(...xs) < b.west || Math.min(...xs) > b.east || Math.max(...ys) < b.south || Math.min(...ys) > b.north);
+  })();
+  const estimate = useRunEstimate(image, selectedModels, aoiOnImage ? aoi : null);
   const fileInput = useRef(null);
   const batchInput = useRef(null);
   const [mode, setMode] = useState("single"); // "single" | "local" | "batch" | "basemap"
@@ -184,7 +193,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
 
   function handleRunClick() {
     if (mode === "single") {
-      onRun([image]);
+      onRun([image], selectedModels, { inArea: aoiOnImage });
     } else {
       onRun(batchImages);
     }
@@ -343,6 +352,13 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </div>
       )}
       {areaErr && <p className="train-error">{areaErr}</p>}
+      {mode !== "batch" && image && !aoiOff && (
+        <div className="run-scope">
+          <span className={`run-scope-dot ${aoiOnImage ? "area" : ""}`} aria-hidden="true" />
+          <span>{aoiOnImage ? (aoiPartly ? "Drawn area, on the image" : "Drawn area") : "Whole image"}</span>
+          {aoiOnImage && onClearAoi && <button type="button" className="link-button" onClick={onClearAoi}>Whole image</button>}
+        </div>
+      )}
       {mode !== "batch" && estimate && !running && (
         <p className="run-estimate mono" title={estimate.seconds == null ? "The time shows after this model has run once on this computer" : `Measured on this computer (${estimate.device})`}>
           {[estimate.area_km2 != null ? fmtAreaKm2(estimate.area_km2, estimate.area_km2 < 10 ? 2 : 0) : null,
@@ -361,7 +377,7 @@ export default function Sidebar({ models, selectedModels, onToggleModel, onModel
         </>
       ) : (
         <button className="run-button" disabled={!canRun} onClick={handleRunClick}>
-          {running ? "Running…" : <><IconPlay /> Run prediction</>}
+          {running ? "Running…" : <><IconPlay /> {aoiOnImage ? "Run on the drawn area" : "Run prediction"}</>}
         </button>
       )}
       </div>}
