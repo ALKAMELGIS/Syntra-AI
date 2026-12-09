@@ -3,6 +3,7 @@
 GET /api/jobs?kind=predict&limit=20  -> newest first
 GET /api/jobs/{job_id}               -> one job of any kind
 POST /api/jobs/{job_id}/hide         -> not restored any more (files kept)
+POST /api/jobs/{job_id}/unhide       -> restored again
 
 Lets the dashboard restore what was running or finished after a page
 reload or a server restart, instead of forgetting every job id it held in
@@ -53,6 +54,17 @@ def hide_job(job_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Unknown job_id")
     store.update(job_id, hidden=True)
     return {"job_id": job_id, "hidden": True}
+
+
+@router.post("/{job_id}/unhide")
+def unhide_job(job_id: str, request: Request):
+    """Bring a removed run back on the map (its files were kept)."""
+    store = get_store()
+    job = store.get(job_id)
+    if job is None or not can_see(request, job.get("owner_id")):
+        raise HTTPException(status_code=404, detail="Unknown job_id")
+    store.update(job_id, hidden=False)
+    return {"job_id": job_id, "hidden": False}
 
 
 @router.get("/{job_id}")
