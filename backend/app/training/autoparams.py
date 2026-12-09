@@ -32,7 +32,7 @@ def suggest_batch_size(imgsz: int, device: str, free_vram_mb: int | None = None,
     size = next((base[t] for t in tiers if imgsz <= t), base[tiers[-1]])
 
     if device == "cpu":
-        size = max(2, size // 2)
+        size = max(2, size // 4)
         if available_ram_mb is not None and available_ram_mb < 4096:
             size = max(2, size // 2)
         return size
@@ -74,7 +74,9 @@ def suggest_training_params(device: str, imgsz: int, num_train_images: int,
     the QGIS plugin's Train step auto-fills before the user can override it."""
     return {
         "batch": suggest_batch_size(imgsz, device, free_vram_mb, available_ram_mb),
-        "workers": suggest_workers(cpu_threads),
+        # on a CPU each DataLoader worker is a whole Python + torch process (Windows spawns
+        # them): 7 of them with a medium model ran an 8-thread laptop out of memory
+        "workers": min(2, suggest_workers(cpu_threads)) if device == "cpu" else suggest_workers(cpu_threads),
         "epochs": suggest_epochs(num_train_images),
         "imgsz": suggest_imgsz(imgsz if imgsz else None, tile_size=imgsz or 640),
     }

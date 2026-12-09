@@ -47,7 +47,7 @@ CATALOG: dict[str, ModelMetadata] = {
         supported_formats=["GeoTIFF", "COG"],
         status=ModelStatus.NOT_PRODUCTION_READY,
         hardware_compatibility=["cpu", "cuda"],
-        default_confidence_threshold=0.35,
+        default_confidence_threshold=0.5,
         class_names={0: "date_palm"},
         notes=(
             "No fine-tuned weights. Distinguishing date palms from other palm species requires "
@@ -72,6 +72,28 @@ CATALOG: dict[str, ModelMetadata] = {
             "until a labeled vegetation dataset is available."
         ),
     ),
+    **{f"footprints_{k}": ModelMetadata(
+        model_id=f"footprints_{k}",
+        name=f"Buildings · {n}",
+        model_type="footprints",
+        version="open-data",
+        supported_gsd=GsdRange(0.01, 100.0),
+        supported_image_sources=["satellite", "drone", "area"],
+        supported_formats=["GeoTIFF", "COG"],
+        status=ModelStatus.READY,
+        hardware_compatibility=["cpu"],
+        default_confidence_threshold=0.0,
+        class_names={0: "building"},
+        notes=note,
+    ) for k, n, note in (
+        ("microsoft", "Microsoft", "Open building footprints, downloaded, not detected: Microsoft Global ML Building "
+         "Footprints (CDLA-Permissive-2.0, may be used to train models). Traced on older imagery, so new buildings "
+         "can be missing and outlines a few metres off."),
+        ("osm", "OpenStreetMap", "Open building footprints, downloaded, not detected: OpenStreetMap as mapped now "
+         "(ODbL-1.0, share-alike). Coverage depends on local mappers."),
+        ("overture", "Overture", "Open building footprints, downloaded, not detected: Overture Maps buildings, "
+         "OSM, Microsoft, Google and Esri merged (ODbL-1.0). Needs DuckDB on the engine."),
+    )},
     "vegetation_index": ModelMetadata(
         model_id="vegetation_index",
         name="Vegetation",
@@ -123,6 +145,20 @@ CATALOG: dict[str, ModelMetadata] = {
             "Detects vessels at sea and moored in ports, with their heading as a rotated box."
             " Pretrained on DOTA v1 aerial imagery (YOLO11-OBB, rotated boxes), not yet fine-tuned or benchmarked on your own imagery: check results before relying on counts."
         ),
+    ),
+    "drone_objects": ModelMetadata(
+        model_id="drone_objects",
+        name="Drone objects",
+        model_type="detection",
+        version="0.1.0-semantic-drone",
+        supported_gsd=GsdRange(0.01, 0.15),
+        supported_image_sources=["drone"],
+        supported_formats=["GeoTIFF", "COG"],
+        status=ModelStatus.VALIDATION,
+        hardware_compatibility=["cpu", "cuda"],
+        default_confidence_threshold=0.30,
+        class_names={0: "tree", 1: "building", 2: "vehicle", 3: "person"},
+        notes="Outlines of trees, roofs, vehicles and people in drone orthomosaics.",
     ),
     "field_boundary_segmentation": ModelMetadata(
         model_id="field_boundary_segmentation",
@@ -410,6 +446,34 @@ def _custom_catalog() -> dict[str, ModelMetadata]:
     return out
 
 
+def _approved_catalog() -> dict[str, ModelMetadata]:
+    """The owner's approved model per class (app.models.approved), re-read on
+    every call so Approve / Roll back in the Library shows at once."""
+    from app.models.approved import list_approved
+
+    out: dict[str, ModelMetadata] = {}
+    for m in list_approved():
+        f1 = (m.test or {}).get("f1")
+        title = " + ".join(n.replace("_", " ").capitalize() for n in m.class_names.values())
+        out[m.model_id] = ModelMetadata(
+            model_id=m.model_id,
+            name=title,
+            model_type="segmentation" if m.task == "segment" else "detection",
+            version=f"{m.version} approved",
+            supported_gsd=GsdRange(0.02, 5.0),
+            supported_image_sources=["satellite", "drone"],
+            supported_formats=["GeoTIFF", "COG"],
+            status=ModelStatus.READY if f1 is not None else ModelStatus.VALIDATION,
+            hardware_compatibility=["cpu", "cuda"],
+            default_confidence_threshold=0.25,
+            class_names=m.class_names,
+            notes=(f"Approved in the Library: {m.version}, trained on dataset {m.dataset_version or '?'}. "
+                   + (f"F1 {f1:.2f} on your accuracy areas (test)." if f1 is not None
+                      else "No test score yet: draw an accuracy area and train again to measure it.")),
+        )
+    return out
+
+
 def _with_pack(meta: ModelMetadata) -> ModelMetadata:
     """Categories backed by an installable pack (app.models.packs) report
     whether the weights are on disk instead of a fixed status."""
@@ -429,7 +493,8 @@ def _with_pack(meta: ModelMetadata) -> ModelMetadata:
 
 
 def list_catalog() -> list[ModelMetadata]:
-    return [_with_pack(m) for m in CATALOG.values()] + list(_custom_catalog().values())
+    return ([_with_pack(m) for m in CATALOG.values()] + list(_approved_catalog().values())
+            + list(_custom_catalog().values()))
 
 
 def get_metadata(model_id: str) -> ModelMetadata:
@@ -438,4 +503,7 @@ def get_metadata(model_id: str) -> ModelMetadata:
     custom = _custom_catalog()
     if model_id in custom:
         return custom[model_id]
+    approved = _approved_catalog()
+    if model_id in approved:
+        return approved[model_id]
     raise KeyError(f"Unknown model_id '{model_id}'. Known: {list(CATALOG) + list(custom)}")
