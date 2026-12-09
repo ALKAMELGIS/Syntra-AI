@@ -60,3 +60,18 @@ def test_owners_named_in_the_env_need_no_credits(monkeypatch):
     assert auth.promote_owners(store) == ["second@example.com"]
     assert store.get(u.id).is_admin
     assert auth.promote_owners(store) == []
+
+
+def test_a_finished_run_can_be_deleted_for_good():
+    from app.core.config import settings
+    from app.core.jobs import get_store
+    c = TestClient(main_app())
+    get_store().create("predict", job_id="gone-1", model_id="x", status="completed")
+    d = settings.RESULTS_DIR / "gone-1"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "x.geojson").write_text("{}")
+    get_store().create("predict", job_id="busy-1", model_id="x", status="processing")
+    assert c.delete("/api/jobs/busy-1").status_code == 409
+    r = c.delete("/api/jobs/gone-1")
+    assert r.status_code == 200 and not d.exists() and get_store().get("gone-1") is None
+    assert c.delete("/api/jobs/..").status_code in (400, 404, 405)

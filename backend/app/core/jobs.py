@@ -111,6 +111,11 @@ class JobStore:
             )
         return data
 
+    def delete(self, job_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
+            return cur.rowcount > 0
+
     def append(self, job_id: str, key: str, item: Any, *, max_len: int | None = None) -> None:
         """Append to a list field, keeping only the last `max_len` items."""
         with self._lock:

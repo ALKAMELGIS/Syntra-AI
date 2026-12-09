@@ -4,6 +4,7 @@ GET /api/jobs?kind=predict&limit=20  -> newest first
 GET /api/jobs/{job_id}               -> one job of any kind
 POST /api/jobs/{job_id}/hide         -> not restored any more (files kept)
 POST /api/jobs/{job_id}/unhide       -> restored again
+DELETE /api/jobs/{job_id}            -> a finished run and its result files, for good
 
 Lets the dashboard restore what was running or finished after a page
 reload or a server restart, instead of forgetting every job id it held in
@@ -65,6 +66,29 @@ def unhide_job(job_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Unknown job_id")
     store.update(job_id, hidden=False)
     return {"job_id": job_id, "hidden": False}
+
+
+@router.delete("/{job_id}")
+def delete_job(job_id: str, request: Request):
+    """Delete a finished run for good: its result files and its record. Can't be undone."""
+    import shutil
+
+    from app.core.config import settings
+    store = get_store()
+    job = store.get(job_id)
+    if job is None or not can_see(request, job.get("owner_id")):
+        raise HTTPException(status_code=404, detail="Unknown job_id")
+    if job.get("status") not in ("completed", "error", "interrupted"):
+        raise HTTPException(status_code=409, detail="Stop the run first")
+    root = settings.RESULTS_DIR.resolve()
+    folder = (settings.RESULTS_DIR / job_id).resolve()
+    if folder.parent != root:
+        raise HTTPException(status_code=400, detail="Bad job_id")
+    freed = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else 0
+    if folder.is_dir():
+        shutil.rmtree(folder)
+    store.delete(job_id)
+    return {"job_id": job_id, "deleted": True, "freed_bytes": freed}
 
 
 @router.get("/{job_id}")
