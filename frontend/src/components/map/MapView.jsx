@@ -8,6 +8,7 @@ import PointPicker from "./PointPicker.jsx";
 import GeorefLayer from "../georef/GeorefLayer.jsx";
 import GeorefPanel from "../georef/GeorefPanel.jsx";
 import AnnotationLayer from "../labels/AnnotationTool.jsx";
+import ShapeMenu from "../labels/ShapeMenu.jsx";
 import LabelRail from "../labels/LabelRail.jsx";
 import ImageLibrary from "../images/ImageLibrary.jsx";
 import SettingsPanel from "../settings/SettingsPanel.jsx";
@@ -130,6 +131,7 @@ export default function MapView({
 
   // --- Layers: per-layer state, order, removed layers, attribute table, pop-up ---
   const [map, setMap] = useState(null);
+  const [shapeMenu, setShapeMenu] = useState(null);      // { id, latlng } for a right-clicked label
   // key -> {visible, opacity, color, name, minScore, labels, popups, symbology}; the style of
   // result layers is kept across reloads (added files are not, so neither are theirs)
   const [layerState, setLayerState] = useState(() => {
@@ -474,7 +476,34 @@ export default function MapView({
             />
           }
         />
-        <AnnotationLayer {...labels} />
+        <AnnotationLayer {...labels} onShapeContextMenu={(id, latlng) => setShapeMenu({ id, latlng })} />
+        {shapeMenu && (() => {
+          const a = labels.annotations?.find((x) => x.id === shapeMenu.id);
+          if (!a) return null;
+          return (
+            <Popup position={shapeMenu.latlng} className="shape-menu-popup" closeButton={false}
+                   eventHandlers={{ remove: () => setShapeMenu(null) }} autoPanPaddingTopLeft={[64, 64]} autoPanPaddingBottomRight={[64, 64]}>
+              <ShapeMenu
+                annotation={a}
+                onEditVertices={() => { labels.onSelect?.([]); labels.onEdit?.(a.id); setShapeMenu(null); }}
+                onReshape={() => { labels.onSelect?.([a.id]); labelRail?.onMode?.("reshape"); setShapeMenu(null); }}
+                onSplit={() => { labels.onSelect?.([a.id]); labelRail?.onMode?.("split"); setShapeMenu(null); }}
+                onZoomTo={() => {
+                  const b = L.latLngBounds(a.points_lonlat.map(([lon, lat]) => [lat, lon]));
+                  if (map) map.flyToBounds(b, { padding: [48, 48], maxZoom: 19, duration: 0.4 });
+                  setShapeMenu(null);
+                }}
+                onCopyCoordinates={() => {
+                  const lons = a.points_lonlat.map((p) => p[0]), lats = a.points_lonlat.map((p) => p[1]);
+                  const lon = lons.reduce((s, x) => s + x, 0) / lons.length, lat = lats.reduce((s, x) => s + x, 0) / lats.length;
+                  navigator.clipboard?.writeText(`${lat.toFixed(6)}, ${lon.toFixed(6)}`);
+                  setShapeMenu(null);
+                }}
+                onDelete={() => { labels.onDeleteSelected?.([a.id]); setShapeMenu(null); }}
+              />
+            </Popup>
+          );
+        })()}
         <PointPicker />
         {geo && <GeorefLayer geo={geo} onGeo={patchGeo} />}
       </MapContainer>

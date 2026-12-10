@@ -1932,6 +1932,20 @@ path.focus-outline { stroke: var(--on-map); }
 .feature-popup .leaflet-popup-content { margin: 0; font: 13px/1.45 var(--font-sans); }
 .feature-popup .leaflet-popup-tip { background: var(--panel); box-shadow: none; }
 .feature-popup a.leaflet-popup-close-button { color: var(--text-dim); top: 8px; right: 8px; }
+
+/* a label's own right-click menu on the map (ShapeMenu.jsx): same chrome as
+   the feature pop-up above, no close button (the Leaflet popup already
+   closes itself on an outside click), sized to a menu rather than a card. */
+.shape-menu-popup .leaflet-popup-content-wrapper {
+  background: var(--panel); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow-modal); padding: 0;
+}
+.shape-menu-popup .leaflet-popup-content { margin: 0; font: 13px/1.45 var(--font-sans); width: auto !important; }
+.shape-menu-popup .leaflet-popup-tip { background: var(--panel); box-shadow: none; }
+.shape-menu { min-width: 168px; padding: 4px; display: flex; flex-direction: column; }
+.shape-menu-attrs { min-width: 168px; padding: 4px; }
+.shape-menu-attrs .fp-attrs { padding: 4px 8px 8px; }
+.shape-menu-attrs .file-menu-item { width: 100%; justify-content: center; }
 .fp-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 32px 0 16px; border-bottom: 1px solid var(--panel-border); }
 .fp-head .mono { font-size: var(--fs-12); color: var(--text-muted); }
 .fp-attrs { margin: 0; padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; row-gap: 4px; column-gap: 16px; font-size: var(--fs-12); }

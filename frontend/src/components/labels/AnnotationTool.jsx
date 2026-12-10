@@ -73,6 +73,13 @@ function ringArea(map, latlngs) {
   return Math.abs(a) / 2;
 }
 
+// same formula, for an annotation's own points_lonlat ([lon, lat] pairs) --
+// no live map/projection needed, so ShapeMenu's "Attributes" view can call
+// this straight from the saved annotation, without borrowing the Leaflet map.
+export function ringAreaLonLat(pointsLonLat) {
+  return ringArea(null, pointsLonLat.map(([lon, lat]) => ({ lat, lng: lon })));
+}
+
 export { fmtAreaM2 as fmtArea } from "../../lib/prefs.js";
 
 // Vertex, midpoint and rotate handles for editing a saved label
@@ -104,13 +111,13 @@ export default function AnnotationLayer({
   visible, mode, className, annotations = [], onDrawn, onShapeClick, onSegment, exact, onPreview,
   editable = false, editId = null, onEdit, onUpdate, onDeleteSelected,
   selectedIds = [], onSelect, onSegmentAll, onDrawnMany, onPrepare, snap = false, onSplit, onCut, onReshape, onSimilar,
-  classInfo,
+  classInfo, onShapeContextMenu,
 }) {
   const map = useMap();
   const st = useRef({});
   const group = useRef(null);
   const live = useRef({ onDrawn, onSegment, onPreview, exact });
-  live.current = { onDrawn, onSegment, onPreview, exact, onEdit, onUpdate, onDeleteSelected, onSelect, annotations, onSegmentAll, onDrawnMany, onPrepare, snap, onSplit, onCut, onReshape, onSimilar };
+  live.current = { onDrawn, onSegment, onPreview, exact, onEdit, onUpdate, onDeleteSelected, onSelect, annotations, onSegmentAll, onDrawnMany, onPrepare, snap, onSplit, onCut, onReshape, onSimilar, onShapeContextMenu };
   const selKey = selectedIds.join(",");
 
   // saved labels
@@ -142,6 +149,15 @@ export default function AnnotationLayer({
           }
           if (editable) live.current.onSelect?.([]);
           (editable ? onEdit : onShapeClick)?.(a.id);
+        });
+        // the right-click menu (Edit vertices/Reshape/Split/Zoom to/Copy
+        // coordinates/Attributes/Delete), gathered in one place like a GIS
+        // layer panel's own feature menu -- only while labels are editable,
+        // same gate the click handler above already uses for selection.
+        poly.on("contextmenu", (e) => {
+          L.DomEvent.stopPropagation(e);
+          L.DomEvent.preventDefault(e.originalEvent);
+          if (editable) live.current.onShapeContextMenu?.(a.id, e.latlng);
         });
       }
       g.addLayer(poly);
