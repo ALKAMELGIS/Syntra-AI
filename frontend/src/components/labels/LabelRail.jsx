@@ -97,7 +97,7 @@ export default function LabelRail({
   classes = [], counts = {}, activeClass, onActiveClass, mode, onMode, editId, onEditClass, onEditDelete,
   onClear, onUndo, canUndo, outline, onOutline, editingClass, onAddClass, segPreview,
   annotations = [], selectedIds = [], onSelect, onDeleteMany, onReclassMany, recent, onDeleteRecent,
-  onMerge, snap = false, onSnap, exact, onExact,
+  onMerge, snap = false, onSnap, exact, onExact, classInfo,
 }) {
   const [open, setOpen] = useState(null);
   const [last, setLast] = useState({});            // group -> tool id last picked there
@@ -270,7 +270,7 @@ export default function LabelRail({
                     aria-label={title} aria-pressed={on} aria-haspopup={many ? "true" : undefined} aria-expanded={many ? open === g.id : undefined}
                     disabled={off} onClick={() => main(g)} onFocus={() => enter(g.id)}>
               {g.id === "class" && activeClass && !drawingArea
-                ? <span className="label-rail-swatch" style={{ background: classColor(editingClass || activeClass) }} />
+                ? <span className="label-rail-swatch" style={{ background: classColor(editingClass || activeClass, classInfo) }} />
                 : <Icon />}
             </button>
             {open === g.id && (
@@ -280,7 +280,7 @@ export default function LabelRail({
                   <button key={c} type="button" role="menuitemradio" aria-checked={c === (editingClass || activeClass)}
                           className={`label-rail-row ${c === (editingClass || activeClass) ? "on" : ""}`}
                           onClick={() => (editId ? onEditClass?.(c) : onActiveClass(c))}>
-                    <span className="label-rail-swatch" style={{ background: classColor(c) }} />
+                    <span className="label-rail-swatch" style={{ background: classColor(c, classInfo) }} />
                     <span className="label-rail-name">{c}</span>
                     <span className="mono label-rail-key">{k < 9 ? k + 1 : ""}</span>
                   </button>
@@ -297,7 +297,7 @@ export default function LabelRail({
                           className={`label-rail-row ${isOn(x) ? "on" : ""} ${x.danger ? "danger" : ""}`}
                           onClick={() => pick(g, x)}
                           title={x.note || undefined}>
-                    {x.area ? <span className="label-rail-swatch dash" style={{ borderColor: classColor(x.id) }} /> : <x.Icon />}
+                    {x.area ? <span className="label-rail-swatch dash" style={{ borderColor: classColor(x.id, classInfo) }} /> : <x.Icon />}
                     <span className="label-rail-name">{x.label}</span>
                     {x.area ? <span className="mono label-rail-key">{counts[x.id] || 0}</span>
                       : x.key && <span className="mono label-rail-key">{x.key}</span>}

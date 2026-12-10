@@ -2510,6 +2510,39 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 }
 .class-row:hover .class-del, .train-classes-pick .class-del:focus-visible { display: flex; }
 .train-classes-pick .class-del:hover { color: var(--error); background: var(--hover-bg); }
+
+/* class row's "..." menu: rename, recolor, duplicate, copy/paste style, delete
+   (right-click the row, or this button) -- same anchoring as .class-del,
+   one slot to its left so neither covers the other. */
+.train-classes-pick .class-menu-trigger {
+  position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0;
+  display: none; align-items: center; justify-content: center; border: none; border-radius: 6px;
+  background: var(--panel); color: var(--text-dim); cursor: pointer;
+}
+.class-row:hover .class-menu-trigger, .train-classes-pick .class-menu-trigger:focus-visible,
+.train-classes-pick .class-menu-trigger[aria-expanded="true"] { display: flex; }
+.train-classes-pick .class-menu-trigger:hover { color: var(--text); background: var(--hover-bg); }
+.class-menu {
+  position: absolute; right: 4px; top: calc(100% + 4px); z-index: var(--z-popover);
+  min-width: 168px; background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow-panel);
+  display: flex; flex-direction: column;
+}
+.file-menu-item.danger { color: var(--error); }
+.file-menu-item.danger svg { color: var(--error); }
+.class-menu-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.class-menu-rename { padding: 4px; }
+.class-menu-rename .train-input { width: 148px; }
+.class-menu-colors { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 8px; width: 148px; }
+.class-color-swatch {
+  width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--panel-border); padding: 0; cursor: pointer;
+}
+.class-color-swatch:hover { outline: 2px solid var(--text-dim); outline-offset: 1px; }
+.class-color-custom {
+  width: 22px; height: 22px; border-radius: 6px; border: 1px dashed var(--panel-border); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.class-color-custom input[type="color"] { width: 28px; height: 28px; border: none; padding: 0; cursor: pointer; opacity: 0; }
 .quiet-button.icon-only { width: 32px; padding: 0; justify-content: center; }
 .clib {
   width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 64px); display: flex; flex-direction: column;

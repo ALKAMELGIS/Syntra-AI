@@ -26,16 +26,22 @@ import { snapPoint, tracePath, smoothClosed } from "../../lib/geomEdit.js";
 // With an exact size set in the panel, one click places the shape there.
 // Lengths shown while drawing are geodesic metres (map.distance).
 
-const PALETTE = ["#ffcf5c", "#5b8cff", "#5fd98a", "#ff7a7a", "#c792ea", "#4fd1c5", "#f5a623", "#ec6ea0"];
+// exported so the Classes panel's color picker offers the same swatches
+export const PALETTE = ["#ffcf5c", "#5b8cff", "#5fd98a", "#ff7a7a", "#c792ea", "#4fd1c5", "#f5a623", "#ec6ea0"];
 
 export const TRAIN_AREA = "__train_area__";
 export const CHECK_AREA = "__check_area__";
 export const isArea = (name) => name === TRAIN_AREA || name === CHECK_AREA;
 export const AREA_LABEL = { [TRAIN_AREA]: "Training area", [CHECK_AREA]: "Accuracy area" };
 
-export function classColor(className) {
+// classInfo (optional): the per-class browser-side settings map keyed by
+// class name ({ tool, shape, color }); a saved color.color overrides the
+// hash-derived default so "Change color" in the Classes panel sticks.
+export function classColor(className, classInfo) {
   if (className === TRAIN_AREA) return "#c8ccd4";
   if (className === CHECK_AREA) return "#f0b54a";
+  const custom = classInfo?.[className]?.color;
+  if (custom) return custom;
   let h = 0;
   for (let i = 0; i < className.length; i++) h = (h * 31 + className.charCodeAt(i)) >>> 0;
   return PALETTE[h % PALETTE.length];
@@ -98,6 +104,7 @@ export default function AnnotationLayer({
   visible, mode, className, annotations = [], onDrawn, onShapeClick, onSegment, exact, onPreview,
   editable = false, editId = null, onEdit, onUpdate, onDeleteSelected,
   selectedIds = [], onSelect, onSegmentAll, onDrawnMany, onPrepare, snap = false, onSplit, onCut, onReshape, onSimilar,
+  classInfo,
 }) {
   const map = useMap();
   const st = useRef({});
@@ -114,7 +121,7 @@ export default function AnnotationLayer({
     const sel = new Set(selectedIds);
     for (const a of annotations) {
       if (a.id === editId && editable && !mode) continue;      // drawn by the editor below
-      const color = classColor(a.class_name);
+      const color = classColor(a.class_name, classInfo);
       const area = isArea(a.class_name);
       if (sel.has(a.id)) {                                     // selected: a white edge over a stronger fill
         g.addLayer(L.polygon(a.points_lonlat.map(([lon, lat]) => L.latLng(lat, lon)), { ...HALO, interactive: false }));
@@ -142,7 +149,7 @@ export default function AnnotationLayer({
     g.addTo(map);
     group.current = g;
     return () => { if (group.current) map.removeLayer(group.current); };
-  }, [visible, annotations, map, mode, onShapeClick, editable, editId, onEdit, selKey]);
+  }, [visible, annotations, map, mode, onShapeClick, editable, editId, onEdit, selKey, classInfo]);
 
   // with a selection and no tool: Delete removes it, Esc lets go of it
   useEffect(() => {
@@ -168,7 +175,7 @@ export default function AnnotationLayer({
     if (!a) return;
     let pts = a.points_lonlat.map(([lon, lat]) => L.latLng(lat, lon));
     if (pts.length > 3 && pts[0].equals(pts[pts.length - 1])) pts = pts.slice(0, -1);
-    const color = classColor(a.class_name);
+    const color = classColor(a.class_name, classInfo);
     const g = L.layerGroup().addTo(map);
     const halo = L.polygon(pts, { ...HALO }).addTo(g);
     const body = L.polygon(pts, { color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 0.22, bubblingMouseEvents: false, className: "edit-body" }).addTo(g);
@@ -282,14 +289,14 @@ export default function AnnotationLayer({
       map.removeLayer(tip);
       map.removeLayer(g);
     };
-  }, [visible, mode, editable, editId, annotations, map]);
+  }, [visible, mode, editable, editId, annotations, map, classInfo]);
 
   // drawing
   useEffect(() => {
     const s = { layers: [], points: [], start: null, drag: false, clicks: [], preview: null, busy: false, seq: 0 };
     st.current = s;
     if (!visible || !mode) return;
-    const color = classColor(className || "object");
+    const color = classColor(className || "object", classInfo);
     const container = map.getContainer();
     map.dragging.disable();
     map.doubleClickZoom.disable();
@@ -773,7 +780,7 @@ export default function AnnotationLayer({
       map.doubleClickZoom.enable();
       container.style.cursor = "";
     };
-  }, [visible, mode, className, map]);
+  }, [visible, mode, className, map, classInfo]);
 
   return null;
 }

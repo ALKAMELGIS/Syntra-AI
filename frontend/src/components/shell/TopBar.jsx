@@ -4,16 +4,7 @@ import { api, NEED_CREDITS, CREDITS_CHANGED } from "../../api/client.js";
 import CreditsDialog from "../billing/CreditsDialog.jsx";
 import { IconFolder, IconClose, IconUpload, IconSun, IconMoon, IconSignOut, IconDatabase } from "../ui/Icons.jsx";
 import { usePref, resolvedTheme } from "../../lib/prefs.js";
-
-function useOutsideClose(ref, close) {
-  useEffect(() => {
-    function onDocClick(e) {
-      if (ref.current && !ref.current.contains(e.target)) close();
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [ref, close]);
-}
+import { useOutsideClose } from "../../lib/useOutsideClose.js";
 
 export const EXPORTS = [["geojson", "GeoJSON"], ["kml", "KML"], ["shapefile", "Shapefile"], ["gpkg", "GeoPackage"], ["csv", "CSV"]];
 

@@ -2,8 +2,71 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client.js";
 import LabelImport from "./LabelImport.jsx";
 import ClassLibrary from "./ClassLibrary.jsx";
-import { classColor, isArea, TRAIN_AREA, CHECK_AREA, AREA_LABEL, fmtArea } from "./AnnotationTool.jsx";
-import { IconDatabase, IconPlus, IconGridDots, IconBoxSelect, IconLasso, IconBoxAI, IconCheck, IconClickAI, IconCircle, IconPencil, IconPolygon, IconRectangle, IconSquare, IconTrash } from "../ui/Icons.jsx";
+import { classColor, isArea, TRAIN_AREA, CHECK_AREA, AREA_LABEL, fmtArea, PALETTE } from "./AnnotationTool.jsx";
+import { useOutsideClose } from "../../lib/useOutsideClose.js";
+import { IconDatabase, IconPlus, IconGridDots, IconBoxSelect, IconLasso, IconBoxAI, IconCheck, IconClickAI, IconCircle, IconPencil, IconPolygon, IconRectangle, IconSquare, IconTrash, IconMore, IconCopy } from "../ui/Icons.jsx";
+
+// A class's right-click / "..." menu: rename, recolor, duplicate (with its
+// labels on this image), copy/paste style (color + default tool), delete.
+// Mirrors a GIS layer panel's own right-click menu (rename, copy, paste
+// properties...), scoped to what a class actually has: no path, no CRS.
+function ClassMenu({ name, color, canPasteStyle, onRename, onRecolor, onDuplicate, onCopyStyle, onPasteStyle, onDelete, onClose }) {
+  const ref = useRef(null);
+  useOutsideClose(ref, onClose);
+  const [mode, setMode] = useState("menu");                   // menu | rename | color
+  const [text, setText] = useState(name.replace(/_/g, " "));
+
+  function submitRename(e) {
+    e.preventDefault();
+    const next = text.trim();
+    if (next) onRename(next);
+    onClose();
+  }
+
+  if (mode === "rename") {
+    return (
+      <form className="class-menu class-menu-rename" ref={ref} onSubmit={submitRename}>
+        <input className="train-input" autoFocus value={text} onChange={(e) => setText(e.target.value)}
+               onKeyDown={(e) => e.key === "Escape" && onClose()} onFocus={(e) => e.target.select()}
+               aria-label={`Rename class ${name}`} />
+      </form>
+    );
+  }
+  if (mode === "color") {
+    return (
+      <div className="class-menu class-menu-colors" ref={ref} role="menu" aria-label={`Color for ${name}`}>
+        {PALETTE.map((hex) => (
+          <button key={hex} type="button" className="class-color-swatch" style={{ background: hex }}
+                  aria-label={hex} onClick={() => { onRecolor(hex); onClose(); }} />
+        ))}
+        <label className="class-color-custom" title="Custom color" style={{ background: color }}>
+          <input type="color" value={color} onChange={(e) => onRecolor(e.target.value)} />
+        </label>
+      </div>
+    );
+  }
+  return (
+    <div className="class-menu" ref={ref} role="menu" aria-label={`Options for class ${name}`}>
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => setMode("rename")}><IconPencil /> Rename</button>
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => setMode("color")}>
+        <span className="class-menu-swatch" style={{ background: color }} aria-hidden="true" /> Change color
+      </button>
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => { onDuplicate(); onClose(); }}>
+        <IconCopy /> Duplicate
+      </button>
+      <div className="file-menu-divider" />
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => { onCopyStyle(); onClose(); }}>Copy style</button>
+      <button type="button" role="menuitem" className="file-menu-item" disabled={!canPasteStyle}
+              title={canPasteStyle ? "" : "Copy a class's style first"} onClick={() => { onPasteStyle(); onClose(); }}>
+        Paste style
+      </button>
+      <div className="file-menu-divider" />
+      <button type="button" role="menuitem" className="file-menu-item danger" onClick={() => { onDelete(); onClose(); }}>
+        <IconTrash /> Delete
+      </button>
+    </div>
+  );
+}
 
 // The Label step of the Train panel: classes (keys 1-9), the tools (one
 // letter each) and what the active tool needs. The map layer that does the
@@ -202,9 +265,11 @@ function ClickTool({ outline, onOutline, preview, onAutoAll }) {
 export default function LabelTools({
   open, classes, counts, activeClass, onActiveClass, mode, onMode, annotations, onClearAnnotations, labelError,
   outline, onOutline, exact, onExact, segPreview, editId, onEditDone, onEditClass, onEditDelete, image, onImported, onAddClass,
-  onAddClasses, onDeleteClass,
+  onAddClasses, onDeleteClass, classInfo, onRenameClass, onRecolorClass, onDuplicateClass, onCopyStyle, onPasteStyle, styleClipboard,
 }) {
   const [libOpen, setLibOpen] = useState(false);
+  const [menuFor, setMenuFor] = useState(null);
+  useEffect(() => setMenuFor(null), [classes.length]);         // a rename/duplicate/delete changed the list: close any open menu
   const [newClass, setNewClass] = useState("");
   function addClass(e) {
     e.preventDefault();
@@ -253,19 +318,38 @@ export default function LabelTools({
         )}
       </p>
       <ul className="train-classes train-classes-pick">
-        {classes.map((c, i) => (
-          <li key={c} className="class-row">
-            <button type="button" className={c === (editing ? editing.class_name : activeClass) ? "selected" : ""}
-                    onClick={() => { if (editing) { onEditClass?.(c); return; } onActiveClass(c); if (drawingArea) onMode(null); }}>
-              {i < 9 && <kbd className="label-key">{i + 1}</kbd>}
-              <span className="train-swatch" style={{ background: classColor(c) }} />{c.replace(/_/g, " ")}
-              <span className="mono train-dim">{counts[c] || 0}</span>
-            </button>
-            {onDeleteClass && (
-              <button type="button" className="class-del" onClick={() => onDeleteClass(c)} aria-label={`Delete class ${c}`} title="Delete class"><IconTrash /></button>
-            )}
-          </li>
-        ))}
+        {classes.map((c, i) => {
+          const hasMenu = onRenameClass || onRecolorClass || onDuplicateClass;
+          return (
+            <li key={c} className="class-row"
+                onContextMenu={hasMenu ? (e) => { e.preventDefault(); setMenuFor(c); } : undefined}>
+              <button type="button" className={c === (editing ? editing.class_name : activeClass) ? "selected" : ""}
+                      onClick={() => { if (editing) { onEditClass?.(c); return; } onActiveClass(c); if (drawingArea) onMode(null); }}>
+                {i < 9 && <kbd className="label-key">{i + 1}</kbd>}
+                <span className="train-swatch" style={{ background: classColor(c, classInfo) }} />{c.replace(/_/g, " ")}
+                <span className="mono train-dim">{counts[c] || 0}</span>
+              </button>
+              {hasMenu && (
+                <button type="button" className="class-menu-trigger" aria-label={`Options for class ${c}`}
+                        aria-haspopup="menu" aria-expanded={menuFor === c}
+                        onClick={() => setMenuFor((m) => (m === c ? null : c))} title="Class options"><IconMore /></button>
+              )}
+              {onDeleteClass && (
+                <button type="button" className="class-del" onClick={() => onDeleteClass(c)} aria-label={`Delete class ${c}`} title="Delete class"><IconTrash /></button>
+              )}
+              {menuFor === c && (
+                <ClassMenu name={c} color={classColor(c, classInfo)} canPasteStyle={!!styleClipboard}
+                           onRename={(next) => onRenameClass?.(c, next)}
+                           onRecolor={(hex) => onRecolorClass?.(c, hex)}
+                           onDuplicate={() => onDuplicateClass?.(c)}
+                           onCopyStyle={() => onCopyStyle?.(c)}
+                           onPasteStyle={() => onPasteStyle?.(c)}
+                           onDelete={() => onDeleteClass?.(c)}
+                           onClose={() => setMenuFor(null)} />
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       {onAddClass && (
@@ -295,7 +379,7 @@ export default function LabelTools({
       {editing ? (
         <div className="label-edit"
              title={`Drag corners or midpoints · Alt+click removes a corner · drag to move · round handle rotates${isArea(editing.class_name) ? "" : " · 1–9 class"} · Delete · Esc`}>
-          <span className="train-swatch" style={{ background: classColor(editing.class_name) }} />
+          <span className="train-swatch" style={{ background: classColor(editing.class_name, classInfo) }} />
           <span className="label-edit-name">{AREA_LABEL[editing.class_name] || editing.class_name}</span>
           <span className="mono train-dim">{editing.points_lonlat.length} pts</span>
           <button type="button" className="label-btn danger" onClick={onEditDelete} aria-label="Delete label" title="Delete · Del"><IconTrash /></button>

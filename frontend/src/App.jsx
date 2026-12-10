@@ -443,6 +443,53 @@ export default function App({ user = null, onSignOut = null }) {
     setClassInfo((m) => { const n = { ...m }; delete n[c]; return n; });
     setActiveClass((a) => (a === c ? null : a));
   }
+  // Rename, recolor, duplicate and copy/paste style, for the Classes panel's
+  // right-click menu. Classes are a browser-side list (classInfo, extraClasses)
+  // over this image's own annotations, so a rename/duplicate only ever touches
+  // the currently open image's labels -- the same scope deleteClass already has.
+  async function renameClass(oldName, newLabel) {
+    const next = newLabel.trim().toLowerCase().replace(/\s+/g, "_");
+    if (!next || next === oldName) return;
+    if (trainClasses.includes(next)) { setLabelError(`"${next.replace(/_/g, " ")}" already exists`); return; }
+    const ids = annotations.filter((a) => a.class_name === oldName).map((a) => a.id);
+    if (ids.length) await reclassLabels(ids, next);
+    setExtraClasses((l) => (l.includes(oldName) ? l.map((x) => (x === oldName ? next : x)) : [...l, next]));
+    setClassInfo((m) => {
+      if (!(oldName in m)) return m;
+      const { [oldName]: info, ...rest } = m;
+      return { ...rest, [next]: info };
+    });
+    setActiveClass((a) => (a === oldName ? next : a));
+  }
+  function setClassColor(name, hex) {
+    setClassInfo((m) => ({ ...m, [name]: { ...m[name], color: hex } }));
+  }
+  async function duplicateClass(name) {
+    let n = 2, next = `${name}_copy`;
+    while (trainClasses.includes(next)) next = `${name}_copy${n++}`;
+    setExtraClasses((l) => [...new Set([...l, next])]);
+    setClassInfo((m) => ({ ...m, [next]: { ...m[name] } }));
+    const made = [];
+    for (const a of annotations.filter((x) => x.class_name === name)) {
+      const saved = await saveLabel(toLL(toXY(a)), { class_name: next, shape: a.shape, tool: a.tool, quiet: true });
+      if (saved) made.push(saved);
+    }
+    if (made.length) {
+      const key = `op:${Date.now()}`;
+      undoOps.current[key] = { ids: made.map((m) => m.id), restore: [] };   // undo just removes the duplicates
+      setUndoIds((u) => [...u.slice(-49), key]);
+    }
+    setActiveClass(next);
+  }
+  // one class's style (color + default tool/shape), copied for "Paste style" on another
+  const [styleClipboard, setStyleClipboard] = useState(null);
+  function copyClassStyle(name) {
+    setStyleClipboard({ name, color: classInfo[name]?.color, tool: classInfo[name]?.tool, shape: classInfo[name]?.shape });
+  }
+  function pasteClassStyle(name) {
+    if (!styleClipboard) return;
+    setClassInfo((m) => ({ ...m, [name]: { ...m[name], color: styleClipboard.color, tool: styleClipboard.tool, shape: styleClipboard.shape } }));
+  }
   // click to segment: the outline comes from the engine, fitted to the class's shape
   const segmentClick = (clicks, view) => api.segmentClick(image.image_id, {
     clicks, view, class_name: activeClass || "", pick: outline.pick || "large",
@@ -618,9 +665,10 @@ export default function App({ user = null, onSignOut = null }) {
               onSegment: segmentClick, onPreview: setSegPreview, exact: exactSize,
               onSegmentAll: segmentAll, onDrawnMany: saveMany, onPrepare: prepareView,
               snap, onSplit: splitLabels, onCut: cutLabels, onReshape: reshapeLabels, onSimilar: similarObjects,
+              classInfo,
             }}
             labelRail={labelling ? {
-              classes: trainClasses, activeClass, onActiveClass: setActiveClass,
+              classes: trainClasses, activeClass, onActiveClass: setActiveClass, classInfo,
               counts: annotations.reduce((m, a) => ({ ...m, [a.class_name]: (m[a.class_name] || 0) + 1 }), {}),
               mode: drawMode, onMode: (m) => { setDrawMode(m); setExactSize(null); if (m) setEditId(null); },
               editId, editingClass: annotations.find((a) => a.id === editId)?.class_name,
@@ -658,6 +706,9 @@ export default function App({ user = null, onSignOut = null }) {
                 onClearAnnotations={clearLabels} labelError={labelError}
                 onImported={(list) => { setAnnotations(list); setLabelError(null); }}
                 aoi={aoi} onAddClasses={addClasses} onDeleteClass={deleteClass}
+                classInfo={classInfo} onRenameClass={renameClass} onRecolorClass={setClassColor}
+                onDuplicateClass={duplicateClass} onCopyStyle={copyClassStyle} onPasteStyle={pasteClassStyle}
+                styleClipboard={styleClipboard}
                 device={devices?.gpu_count > 0 ? "cuda:0" : "cpu"}
                 onModelsChanged={refreshModels}
                 onCheckModel={(id) => { refreshModels(); setPerfModel(id); setPerfOpen(true); }}
