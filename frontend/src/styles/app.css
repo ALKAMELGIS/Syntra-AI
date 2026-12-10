@@ -746,7 +746,8 @@ html, body, #root { height: 100%; overflow: hidden; }
 }
 .pack-row:hover { background: var(--hover-bg); }
 .pack-name { font-size: var(--fs-14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pack-licence { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; cursor: help; }
+.pack-licence { font-size: var(--fs-11); color: var(--text-muted); white-space: nowrap; cursor: help;
+  max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
 .pack-progress { font-size: var(--fs-12); color: var(--text-dim); min-width: 52px; text-align: right; }
 .pack-bar { grid-column: 1 / -1; height: 2px; margin: 0 0 8px; border-radius: 1px; background: var(--panel-border); overflow: hidden; }
 .pack-bar-fill { display: block; height: 100%; background: var(--accent); transition: width 0.3s var(--ease); }

@@ -12,9 +12,14 @@ import { api } from "../../api/client";
 const RUNNABLE = new Set(["ready", "validation"]);
 
 // Short in the row (CC BY-NC 4.0 -> CC BY-NC), full wording in the tooltip.
+// A pack can name two licences at once ("CC BY 4.0 (weights), Apache 2.0
+// (code)"): shown in full, that overflows the row and gets clipped by the
+// sidebar's edge, so each comma-separated part is shortened on its own
+// (parenthetical note and version number dropped) and rejoined with " / ".
 function licenceShort(pack) {
-  if (/^non-commercial$/i.test(pack.licence)) return "NC";
-  return pack.licence.replace(/\s+\d+(\.\d+)*$/, "");
+  const shorten = (s) => (/^non-commercial$/i.test(s) ? "NC" : s.replace(/\s+\d+(\.\d+)*$/, ""));
+  const parts = pack.licence.split(/,\s*/).map((p) => p.replace(/\s*\([^)]*\)/g, "").trim());
+  return parts.map(shorten).join(" / ");
 }
 function licenceTitle(pack) {
   if (pack.commercial_use === false) return `${pack.licence}: non-commercial use only`;
