@@ -8,7 +8,14 @@ powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8010,8011,5291 -
 rem And by PID from netstat, with its child processes (npm > node > esbuild), in case PowerShell could not.
 for %%P in (8010 8011 5291) do for /f "tokens=5" %%I in ('netstat -ano ^| findstr /r /c:":%%P .*LISTENING"') do taskkill /F /T /PID %%I >nul 2>&1
 timeout /t 2 /nobreak >nul
-start "Syntra engine" cmd /k "cd /d "%~dp0backend" && run-engine.bat"
+rem Invoked by its one full path, not "cd into backend, then run-engine.bat"
+rem as two chained commands in the same quoted string: with a second quoted
+rem segment (the path) inside that same string, cmd's own quote-toggling can
+rem leave " && run-engine.bat" parsed as still inside quotes, so && is read as
+rem two literal characters rather than a command separator instead of finding
+rem the file. run-engine.bat itself now cd's into backend\ on its own first
+rem line, so where it runs from here no longer matters.
+start "Syntra engine" cmd /k call "%~dp0backend\run-engine.bat"
 rem The interface no longer reloads itself, so an old one would keep serving old files: always start a fresh one.
 netstat -ano | findstr /r /c:":5291 .*LISTENING" >nul
 if %errorlevel%==0 (
@@ -22,4 +29,4 @@ if errorlevel 1 (
   echo Installing the interface's libraries...
   pushd frontend && call npm install --no-audit --no-fund && popd
 )
-start "Syntra interface" cmd /k "cd /d "%~dp0frontend" && set VITE_API_PORT=%SYNTRA_PORT%&& npm run dev"
+start "Syntra interface" cmd /k call "%~dp0frontend\run-interface.bat"
