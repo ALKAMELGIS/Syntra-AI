@@ -2531,6 +2531,7 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .file-menu-item.danger { color: var(--error); }
 .file-menu-item.danger svg { color: var(--error); }
 .class-menu-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.class-menu-hint { color: var(--text-muted); font-size: var(--fs-11); margin-left: auto; }
 .class-menu-rename { padding: 4px; }
 .class-menu-rename .train-input { width: 148px; }
 .class-menu-colors { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 8px; width: 148px; }

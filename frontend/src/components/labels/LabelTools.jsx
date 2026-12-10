@@ -4,13 +4,18 @@ import LabelImport from "./LabelImport.jsx";
 import ClassLibrary from "./ClassLibrary.jsx";
 import { classColor, isArea, TRAIN_AREA, CHECK_AREA, AREA_LABEL, fmtArea, PALETTE } from "./AnnotationTool.jsx";
 import { useOutsideClose } from "../../lib/useOutsideClose.js";
-import { IconDatabase, IconPlus, IconGridDots, IconBoxSelect, IconLasso, IconBoxAI, IconCheck, IconClickAI, IconCircle, IconPencil, IconPolygon, IconRectangle, IconSquare, IconTrash, IconMore, IconCopy } from "../ui/Icons.jsx";
+import { IconDatabase, IconPlus, IconGridDots, IconBoxSelect, IconLasso, IconBoxAI, IconCheck, IconClickAI, IconCircle, IconPencil, IconPolygon, IconRectangle, IconSquare, IconTrash, IconMore, IconCopy, IconCut } from "../ui/Icons.jsx";
 
 // A class's right-click / "..." menu: rename, recolor, duplicate (with its
-// labels on this image), copy/paste style (color + default tool), delete.
-// Mirrors a GIS layer panel's own right-click menu (rename, copy, paste
-// properties...), scoped to what a class actually has: no path, no CRS.
-function ClassMenu({ name, color, canPasteStyle, onRename, onRecolor, onDuplicate, onCopyStyle, onPasteStyle, onDelete, onClose }) {
+// labels on this image), cut/copy/paste (the whole class: style + labels,
+// moved through classClipboard) and copy/paste style (color + default tool
+// only, through styleClipboard), delete. Mirrors a GIS layer panel's own
+// right-click menu (Cut, Copy, Paste, Paste Special/Properties), scoped to
+// what a class actually has: no path, no CRS.
+function ClassMenu({
+  name, color, canPasteStyle, canPaste, onRename, onRecolor, onDuplicate,
+  onCut, onCopy, onPaste, onCopyStyle, onPasteStyle, onDelete, onClose,
+}) {
   const ref = useRef(null);
   useOutsideClose(ref, onClose);
   const [mode, setMode] = useState("menu");                   // menu | rename | color
@@ -55,10 +60,21 @@ function ClassMenu({ name, color, canPasteStyle, onRename, onRecolor, onDuplicat
         <IconCopy /> Duplicate
       </button>
       <div className="file-menu-divider" />
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => { onCut(); onClose(); }}>
+        <IconCut /> Cut
+      </button>
+      <button type="button" role="menuitem" className="file-menu-item" onClick={() => { onCopy(); onClose(); }}>
+        <IconCopy /> Copy
+      </button>
+      <button type="button" role="menuitem" className="file-menu-item" disabled={!canPaste}
+              title={canPaste ? "" : "Cut or copy a class first"} onClick={() => { onPaste(); onClose(); }}>
+        Paste
+      </button>
+      <div className="file-menu-divider" />
       <button type="button" role="menuitem" className="file-menu-item" onClick={() => { onCopyStyle(); onClose(); }}>Copy style</button>
       <button type="button" role="menuitem" className="file-menu-item" disabled={!canPasteStyle}
               title={canPasteStyle ? "" : "Copy a class's style first"} onClick={() => { onPasteStyle(); onClose(); }}>
-        Paste style
+        Paste style <span className="class-menu-hint">(Paste Special)</span>
       </button>
       <div className="file-menu-divider" />
       <button type="button" role="menuitem" className="file-menu-item danger" onClick={() => { onDelete(); onClose(); }}>
@@ -266,6 +282,7 @@ export default function LabelTools({
   open, classes, counts, activeClass, onActiveClass, mode, onMode, annotations, onClearAnnotations, labelError,
   outline, onOutline, exact, onExact, segPreview, editId, onEditDone, onEditClass, onEditDelete, image, onImported, onAddClass,
   onAddClasses, onDeleteClass, classInfo, onRenameClass, onRecolorClass, onDuplicateClass, onCopyStyle, onPasteStyle, styleClipboard,
+  onCutClass, onCopyClass, onPasteClass, classClipboard,
 }) {
   const [libOpen, setLibOpen] = useState(false);
   const [menuFor, setMenuFor] = useState(null);
@@ -338,10 +355,13 @@ export default function LabelTools({
                 <button type="button" className="class-del" onClick={() => onDeleteClass(c)} aria-label={`Delete class ${c}`} title="Delete class"><IconTrash /></button>
               )}
               {menuFor === c && (
-                <ClassMenu name={c} color={classColor(c, classInfo)} canPasteStyle={!!styleClipboard}
+                <ClassMenu name={c} color={classColor(c, classInfo)} canPasteStyle={!!styleClipboard} canPaste={!!classClipboard}
                            onRename={(next) => onRenameClass?.(c, next)}
                            onRecolor={(hex) => onRecolorClass?.(c, hex)}
                            onDuplicate={() => onDuplicateClass?.(c)}
+                           onCut={() => onCutClass?.(c)}
+                           onCopy={() => onCopyClass?.(c)}
+                           onPaste={() => onPasteClass?.()}
                            onCopyStyle={() => onCopyStyle?.(c)}
                            onPasteStyle={() => onPasteStyle?.(c)}
                            onDelete={() => onDeleteClass?.(c)}

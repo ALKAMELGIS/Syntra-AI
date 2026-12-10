@@ -490,6 +490,52 @@ export default function App({ user = null, onSignOut = null }) {
     if (!styleClipboard) return;
     setClassInfo((m) => ({ ...m, [name]: { ...m[name], color: styleClipboard.color, tool: styleClipboard.tool, shape: styleClipboard.shape } }));
   }
+  // Cut/Copy/Paste a whole class (style + its labels on this image), unlike
+  // Copy/Paste style above (style only). The clipboard snapshots the actual
+  // label geometry at copy/cut time -- Cut deletes the source right after,
+  // so Paste must still be able to recreate it from data it already holds,
+  // not by looking the class back up in `annotations` (which, for Cut, is
+  // exactly what no longer has it).
+  const [classClipboard, setClassClipboard] = useState(null);
+  function snapshotClass(name) {
+    return {
+      name,
+      color: classInfo[name]?.color, tool: classInfo[name]?.tool, shape: classInfo[name]?.shape,
+      labels: annotations.filter((a) => a.class_name === name).map((a) => ({ shape: a.shape, tool: a.tool, points: toXY(a) })),
+    };
+  }
+  function copyClass(name) { setClassClipboard(snapshotClass(name)); }
+  async function cutClass(name) {
+    const ids = annotations.filter((a) => a.class_name === name).map((a) => a.id);
+    if (ids.length && !confirm(`Cut "${name}" and its ${ids.length} labels? Paste restores them.`)) return;
+    const snap = snapshotClass(name);
+    for (const id of ids) await deleteLabel(id);
+    setExtraClasses((l) => l.filter((x) => x !== name));
+    setClassInfo((m) => { const n = { ...m }; delete n[name]; return n; });
+    setActiveClass((a) => (a === name ? null : a));
+    setClassClipboard(snap);
+  }
+  async function pasteClass() {
+    if (!classClipboard) return;
+    let n = 2, next = classClipboard.name;
+    if (trainClasses.includes(next)) {
+      next = `${classClipboard.name}_copy`;
+      while (trainClasses.includes(next)) next = `${classClipboard.name}_copy${n++}`;
+    }
+    setExtraClasses((l) => [...new Set([...l, next])]);
+    setClassInfo((m) => ({ ...m, [next]: { tool: classClipboard.tool, shape: classClipboard.shape, color: classClipboard.color } }));
+    const made = [];
+    for (const lbl of classClipboard.labels) {
+      const saved = await saveLabel(toLL(lbl.points), { class_name: next, shape: lbl.shape, tool: lbl.tool, quiet: true });
+      if (saved) made.push(saved);
+    }
+    if (made.length) {
+      const key = `op:${Date.now()}`;
+      undoOps.current[key] = { ids: made.map((m) => m.id), restore: [] };
+      setUndoIds((u) => [...u.slice(-49), key]);
+    }
+    setActiveClass(next);
+  }
   // click to segment: the outline comes from the engine, fitted to the class's shape
   const segmentClick = (clicks, view) => api.segmentClick(image.image_id, {
     clicks, view, class_name: activeClass || "", pick: outline.pick || "large",
@@ -709,6 +755,7 @@ export default function App({ user = null, onSignOut = null }) {
                 classInfo={classInfo} onRenameClass={renameClass} onRecolorClass={setClassColor}
                 onDuplicateClass={duplicateClass} onCopyStyle={copyClassStyle} onPasteStyle={pasteClassStyle}
                 styleClipboard={styleClipboard}
+                onCutClass={cutClass} onCopyClass={copyClass} onPasteClass={pasteClass} classClipboard={classClipboard}
                 device={devices?.gpu_count > 0 ? "cuda:0" : "cpu"}
                 onModelsChanged={refreshModels}
                 onCheckModel={(id) => { refreshModels(); setPerfModel(id); setPerfOpen(true); }}

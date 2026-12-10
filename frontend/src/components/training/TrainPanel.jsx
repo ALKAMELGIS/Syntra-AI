@@ -43,6 +43,7 @@ export default function TrainPanel({
   device = "cpu", onModelsChanged, onRunModel, onCheckModel,
   editId, onEditDone, onEditClass, onEditDelete, onImported, aoi, onAddClasses, onDeleteClass,
   classInfo, onRenameClass, onRecolorClass, onDuplicateClass, onCopyStyle, onPasteStyle, styleClipboard,
+  onCutClass, onCopyClass, onPasteClass, classClipboard,
 }) {
   const [srcMenu, setSrcMenu] = useState(null);       // null | "menu" | "basemap": Label > Image > Change
   const [images, setImages] = useState([]);
@@ -260,7 +261,8 @@ export default function TrainPanel({
                       onAddClasses={onAddClasses} onDeleteClass={onDeleteClass}
                       classInfo={classInfo} onRenameClass={onRenameClass} onRecolorClass={onRecolorClass}
                       onDuplicateClass={onDuplicateClass} onCopyStyle={onCopyStyle} onPasteStyle={onPasteStyle}
-                      styleClipboard={styleClipboard} />}
+                      styleClipboard={styleClipboard}
+                      onCutClass={onCutClass} onCopyClass={onCopyClass} onPasteClass={onPasteClass} classClipboard={classClipboard} />}
           </>
         )}
 
