@@ -13,6 +13,13 @@ A local web app: a Python engine (FastAPI) and a browser interface (React + Leaf
 Windows: double-click `start-local.bat`, then open http://localhost:5291.
 To update from GitHub: double-click `update.bat` (pulls `main`, installs what changed, starts Syntra).
 
+To reach it from another device or share a link, double-click `start-online.bat` instead: it
+starts the same engine and interface, then opens a free Cloudflare quick tunnel and prints a
+public `https://....trycloudflare.com` URL in its "Syntra link" window. No account, no domain,
+nothing to install beyond `cloudflared` itself (`winget install --id Cloudflare.cloudflared`
+once). The URL only works while that window, the engine and the interface stay open on this
+computer, and a new run gets a different URL each time.
+
 By hand:
 
 ```bash
