@@ -364,8 +364,20 @@ def _key_ok(request: Request) -> bool | None:
     return hmac.compare_digest(supplied.encode(), expected.encode())
 
 
+def session_token(request: Request) -> str | None:
+    """The session: the cookie, or (an interface on another site, where the host answers
+    preflights without allowing credentials, e.g. a Hugging Face Space) an
+    `Authorization: Bearer` header, or `?session=` on URLs the browser loads directly."""
+    if request.cookies.get(COOKIE):
+        return request.cookies.get(COOKIE)
+    h = request.headers.get("authorization") or ""
+    if h[:7].lower() == "bearer ":
+        return h[7:].strip() or None
+    return request.query_params.get("session") or None
+
+
 def current_user(request: Request) -> User | None:
-    return get_auth_store().user_for(request.cookies.get(COOKIE))
+    return get_auth_store().user_for(session_token(request))
 
 
 def is_owner(request: Request) -> bool:

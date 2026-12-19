@@ -82,8 +82,9 @@ async def signup(body: SignUp, request: Request, response: Response):
         raise HTTPException(409, detail={"field": "email", "message": "An account with this email exists. Sign in instead"})
     auth.welcome(user)
     user = store.get(user.id)
-    _set_cookie(response, request, store.new_session(user.id))
-    return {"user": user.public()}
+    token = store.new_session(user.id)
+    _set_cookie(response, request, token)
+    return {"user": user.public(), "session": token}
 
 
 @router.post("/signin")
@@ -100,12 +101,13 @@ async def signin(body: SignIn, request: Request, response: Response):
         auth.record_failure(*keys)
         raise HTTPException(401, detail={"field": "password", "message": "Email or password is wrong"})
     auth.clear_failures(*keys)
-    _set_cookie(response, request, store.new_session(user.id))
-    return {"user": user.public()}
+    token = store.new_session(user.id)
+    _set_cookie(response, request, token)
+    return {"user": user.public(), "session": token}
 
 
 @router.post("/signout")
 def signout(request: Request, response: Response):
-    auth.get_auth_store().end_session(request.cookies.get(auth.COOKIE))
+    auth.get_auth_store().end_session(auth.session_token(request))
     _set_cookie(response, request, "", max_age=0)          # same attributes, or the browser keeps it
     return {"ok": True}

@@ -17,21 +17,38 @@ export const ENGINE_API = 7;
 // VITE_API_KEY in frontend/.env for builds that talk to a protected server.
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 
-function request(url, init = {}) {
-  const headers = { ...(init.headers || {}) };
+// An engine on another origin (GitHub Pages -> a Hugging Face Space or this computer):
+// the session travels as a bearer token kept in this browser, not as a cookie. Hosts
+// like Hugging Face answer preflights themselves without allowing credentials, and
+// third-party cookies are often blocked anyway.
+const CROSS = (() => { try { return /^https?:\/\//.test(BASE) && new URL(BASE).origin !== window.location.origin; } catch { return false; } })();
+const SESSION_KEY = "syntra_session";
+const session = {
+  get: () => { try { return localStorage.getItem(SESSION_KEY) || ""; } catch { return ""; } },
+  set: (t) => { try { t ? localStorage.setItem(SESSION_KEY, t) : localStorage.removeItem(SESSION_KEY); } catch { /* private mode */ } },
+};
+function authHeaders(headers) {
   if (API_KEY) headers["X-API-Key"] = API_KEY;
-  // fetch() omits cookies on a cross-origin request unless told otherwise, so the
-  // session cookie would never be sent back once the interface and the engine are
-  // on different origins (BASE above). Harmless to set when same-origin too.
-  return fetch(url, { ...init, headers, credentials: "include" });
+  if (CROSS && session.get()) headers.Authorization = `Bearer ${session.get()}`;
+  return headers;
+}
+
+function request(url, init = {}) {
+  const headers = authHeaders({ ...(init.headers || {}) });
+  // same origin: the session cookie; another origin: the bearer header above
+  return fetch(url, { ...init, headers, credentials: CROSS ? "omit" : "include" });
 }
 
 // For URLs the browser loads directly (<img>, <a download>), which cannot
 // carry custom headers.
 export function withKey(url) {
-  if (!API_KEY) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}api_key=${encodeURIComponent(API_KEY)}`;
+  const q = [];
+  if (API_KEY) q.push(`api_key=${encodeURIComponent(API_KEY)}`);
+  if (CROSS && session.get()) q.push(`session=${encodeURIComponent(session.get())}`);
+  if (!q.length) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}${q.join("&")}`;
 }
+const keepSession = (body) => { if (body?.session) session.set(body.session); return body; };
 
 // 45 s · 3 min · 1 h 20 min
 export function formatDuration(s) {
@@ -88,9 +105,9 @@ const json = (body) => ({ method: "POST", headers: { "Content-Type": "applicatio
 
 export const auth = {
   status: () => request(`${BASE}/auth/status`).then(handle),
-  signIn: (email, password) => request(`${BASE}/auth/signin`, json({ email, password })).then(handle),
-  signUp: (name, email, password) => request(`${BASE}/auth/signup`, json({ name, email, password })).then(handle),
-  signOut: () => request(`${BASE}/auth/signout`, { method: "POST" }).then(handle),
+  signIn: (email, password) => request(`${BASE}/auth/signin`, json({ email, password })).then(handle).then(keepSession),
+  signUp: (name, email, password) => request(`${BASE}/auth/signup`, json({ name, email, password })).then(handle).then(keepSession),
+  signOut: () => request(`${BASE}/auth/signout`, { method: "POST" }).then(handle).finally(() => session.set("")),
   engineUp: () => fetch(`${BASE}/health`).then((r) => r.ok).catch(() => false),
 };
 
@@ -106,9 +123,9 @@ function putChunk(url, blob, offset, onChunkProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
-    if (API_KEY) xhr.setRequestHeader("X-API-Key", API_KEY);
+    for (const [k, v] of Object.entries(authHeaders({}))) xhr.setRequestHeader(k, v);
     xhr.setRequestHeader("X-Upload-Offset", String(offset));
-    xhr.withCredentials = true;
+    xhr.withCredentials = !CROSS;
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onChunkProgress?.(e.loaded); };
     xhr.onload = () => {
       let body = {};

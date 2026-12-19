@@ -148,3 +148,19 @@ def test_session_cookie_works_inside_the_space_frame_and_refuses_other_sites(cli
     assert c.post("/api/auth/signout", headers={"Origin": "https://evil.example"}).status_code == 403
     assert c.post("/api/auth/signout", headers={"Origin": "https://syntra.example"}).status_code == 200
     assert c.get("/api/auth/status").json()["user"] is None
+
+
+def test_an_interface_on_another_site_signs_in_with_a_bearer_token(client):
+    """GitHub Pages -> a Hugging Face Space: the host answers preflights without allowing
+    credentials, so the session comes back in the body and travels as a header."""
+    token = _signup(client).json()["session"]
+    client.cookies.clear()
+    assert client.get("/api/images").status_code == 401
+    assert client.get("/api/images", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.get(f"/api/images?session={token}").status_code == 200      # <img> and download links
+    o = "https://alkamelgis.github.io"
+    r = client.options("/api/images", headers={"Origin": o, "Access-Control-Request-Method": "DELETE",
+                                               "Access-Control-Request-Headers": "authorization"})
+    assert r.status_code == 200 and r.headers.get("access-control-allow-origin") == o
+    client.post("/api/auth/signout", headers={"Authorization": f"Bearer {token}"})
+    assert client.get("/api/images", headers={"Authorization": f"Bearer {token}"}).status_code == 401

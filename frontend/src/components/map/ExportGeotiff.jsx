@@ -2,7 +2,7 @@
 // images (cut, same pixels) and your organisation's imagery service (saved at its
 // finest zoom); Esri and Google basemaps are display only, so they are listed but off.
 import React, { useEffect, useState } from "react";
-import { api, API_BASE } from "../../api/client.js";
+import { api, API_BASE, withKey } from "../../api/client.js";
 import { IconChevronLeft, IconClose, IconDownload } from "../ui/Icons.jsx";
 
 const touches = (b, ib) => ib && !(b[2] < ib.west || b[0] > ib.east || b[3] < ib.south || b[1] > ib.north);
@@ -87,7 +87,7 @@ export default function ExportGeotiff({ layer, image, onBack, onClose }) {
           <div className="gx-done">
             <span className="gx-name" title={done.filename}>{done.filename}</span>
             <span className="mono gx-meta">{done.raster_meta ? `${done.raster_meta.width} × ${done.raster_meta.height}` : ""}</span>
-            <a className="quiet-button gx-go" href={`${API_BASE}/images/${done.image_id}/download`} download><IconDownload /> Download</a>
+            <a className="quiet-button gx-go" href={withKey(`${API_BASE}/images/${done.image_id}/download`)} download><IconDownload /> Download</a>
             <span className="gx-note">Saved in Images: open it there to detect on it</span>
           </div>
         ) : (
