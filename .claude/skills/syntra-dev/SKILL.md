@@ -506,3 +506,9 @@ floors; model weights never go in git.
   owners come only from `SYNTRA_OWNERS` in the machine's .env
   (`promote_owners`, applied when the account store opens), never from the
   interface, so no account can promote itself.
+
+## 21. GitHub Pages interface
+
+- https://alkamelgis.github.io/Syntra-AI/ serves the built frontend (`.github/workflows/deploy-pages.yml`, `VITE_BASE=/Syntra-AI/`). It calls the engine at `http://localhost:8011/api`, so it works only while `start-local.bat` runs on that PC.
+- The offline card's Engine address field saves `syntra_engine_url` (e.g. a `start-online.bat` tunnel URL) for use from another device.
+- The engine allows the Pages origin in `SYNTRA_CORS_ORIGINS`, answers Chrome's private-network preflight, and sets SameSite=None; Secure; Partitioned cookies for a cross-site https origin. Keep all three when touching CORS, auth cookies or middleware.
