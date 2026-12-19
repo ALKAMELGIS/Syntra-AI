@@ -48,8 +48,6 @@ from app.main import app  # noqa: E402
 space_sync.start_saving()
 
 try:                                   # a small Gradio page at /gradio: the SDK this Space runs on
-    if os.getenv("SYNTRA_GRADIO_PAGE", "1") == "0":   # its CORS middleware refuses other sites' credentialed requests
-        raise RuntimeError("Gradio page off")
     import gradio as gr
 
     with gr.Blocks(title="Syntra AI status") as status:
