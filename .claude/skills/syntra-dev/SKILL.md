@@ -509,6 +509,6 @@ floors; model weights never go in git.
 
 ## 21. GitHub Pages interface
 
-- https://alkamelgis.github.io/Syntra-AI/ serves the built frontend (`.github/workflows/deploy-pages.yml`, `VITE_BASE=/Syntra-AI/`). It calls the engine at `http://localhost:8011/api`, so it works only while `start-local.bat` runs on that PC.
+- https://alkamelgis.github.io/Syntra-AI/ serves the built frontend (`.github/workflows/deploy-pages.yml`, `VITE_BASE=/Syntra-AI/`). It calls the engine on the free Hugging Face Space `Alkamelgis/syntra-engine` (`https://alkamelgis-syntra-engine.hf.space/api`, see deploy/space-lite: the Space pulls main at each start, so Restart deploys; keep its README at gradio 5.49.1 / Python 3.11, gradio 6 failed with port 7860 in use; Docker Spaces need billing).
 - The offline card's Engine address field saves `syntra_engine_url` (e.g. a `start-online.bat` tunnel URL) for use from another device.
 - The engine allows the Pages origin in `SYNTRA_CORS_ORIGINS`, answers Chrome's private-network preflight, and sets SameSite=None; Secure; Partitioned cookies for a cross-site https origin. Keep all three when touching CORS, auth cookies or middleware.
