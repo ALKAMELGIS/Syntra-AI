@@ -67,6 +67,16 @@ app.add_middleware(
 )
 
 @app.middleware("http")
+async def local_network_access(request, call_next):
+    """Chrome asks before a public site (GitHub Pages) reaches this computer: the
+    preflight carries Access-Control-Request-Private-Network and needs a yes."""
+    response = await call_next(request)
+    if request.method == "OPTIONS" and request.headers.get("access-control-request-private-network"):
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
+
+
+@app.middleware("http")
 async def same_origin_writes(request, call_next):
     """The session cookie is SameSite=None over https (it must work inside the Space's frame),
     so a form on another site could post with it. Browsers send Origin on such posts: a write

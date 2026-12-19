@@ -28,7 +28,12 @@ def _set_cookie(response: Response, request: Request, token: str, max_age: int |
     """The session cookie. Over https it is SameSite=None; Secure; Partitioned, so it also
     works when Syntra is shown inside another site's frame (the Hugging Face Space page);
     cross-site form posts are stopped by the Origin check in main.py instead."""
-    https = request.url.scheme == "https"
+    # https, or the interface on another site (GitHub Pages) calling this engine on
+    # localhost: the cookie must be SameSite=None; Secure; Partitioned to be sent at all
+    # (browsers accept Secure cookies from http://localhost)
+    origin = request.headers.get("origin") or ""
+    cross = origin.startswith("https://") and origin.split("://", 1)[1] != request.headers.get("host", "")
+    https = request.url.scheme == "https" or cross
     response.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_DAYS * 86400 if max_age is None else max_age,
                         httponly=True, samesite="none" if https else "lax", secure=https, path="/")
     if https:                                    # Starlette has no 'partitioned' yet: add it to the header

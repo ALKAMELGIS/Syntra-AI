@@ -2,7 +2,13 @@
 // Same-origin by default. A build served from a different origin than the
 // engine (e.g. a static host with no reverse proxy) sets VITE_API_BASE_URL to
 // the engine's full URL (e.g. https://syntra-ai-engine.onrender.com/api).
-const BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+// The interface on GitHub Pages reaches the engine on this computer
+// (VITE_API_BASE_URL=http://localhost:8011/api at build time); an address saved in
+// the browser (another port, or a tunnel to the owner's computer) wins over both.
+const SAVED_ENGINE = (() => { try { return localStorage.getItem("syntra_engine_url") || ""; } catch { return ""; } })();
+export const ENGINE_URL_KEY = "syntra_engine_url";
+const BASE = (SAVED_ENGINE && `${SAVED_ENGINE.replace(/\/+$/, "").replace(/\/api$/, "")}/api`)
+  || import.meta.env.VITE_API_BASE_URL || "/api";
 export const API_BASE = BASE;
 // the engine level this interface needs (backend/app/main.py API_LEVEL); lower = an engine started before an update
 export const ENGINE_API = 7;

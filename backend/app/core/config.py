@@ -60,7 +60,9 @@ class Settings:
     MAX_UPLOAD_MB: int = int(os.getenv("SYNTRA_MAX_UPLOAD_MB", 20480))  # 20 GB: large orthomosaics are normal
 
     # --- API ---------------------------------------------------------------
-    CORS_ORIGINS: list[str] = os.getenv("SYNTRA_CORS_ORIGINS", "http://localhost:5291,http://localhost:5173").split(",")
+    # the interface on GitHub Pages talks to the engine on the owner's own computer
+    CORS_ORIGINS: list[str] = os.getenv(
+        "SYNTRA_CORS_ORIGINS", "http://localhost:5291,http://localhost:5173,https://alkamelgis.github.io").split(",")
 
     def ensure_dirs(self) -> None:
         for d in (self.DATA_DIR, self.UPLOAD_DIR, self.RESULTS_DIR, self.WEIGHTS_DIR):

@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) => {
   const requestTimeout = Number(env.VITE_REQUEST_TIMEOUT_MS || 0);
 
   return {
+    // GitHub Pages serves the interface under /Syntra-AI/ (VITE_BASE in the Pages workflow)
+    base: env.VITE_BASE || "/",
     plugins: [react(), noRequestTimeout(requestTimeout)],
     server: {
       // 5173 is Vite's default and often taken by another project; strictPort

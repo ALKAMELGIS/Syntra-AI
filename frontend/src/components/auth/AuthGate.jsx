@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { auth, SIGNED_OUT, API_BASE } from "../../api/client.js";
+import { auth, SIGNED_OUT, API_BASE, ENGINE_URL_KEY } from "../../api/client.js";
 import { IconEye, IconEyeOff } from "../ui/Icons.jsx";
 import EarthGlobe from "./EarthGlobe.jsx";
 
@@ -173,6 +173,24 @@ function EngineReadout({ up, onRetry }) {
   );
 }
 
+// where this interface looks for the engine (saved in the browser): http://localhost:8011
+// by default on GitHub Pages; a tunnel address reaches the owner's computer from elsewhere
+function EngineAddress({ onSaved }) {
+  const [v, setV] = useState(() => { try { return localStorage.getItem(ENGINE_URL_KEY) || ""; } catch { return ""; } });
+  const save = () => {
+    try { if (v.trim()) localStorage.setItem(ENGINE_URL_KEY, v.trim()); else localStorage.removeItem(ENGINE_URL_KEY); } catch { /* private mode */ }
+    window.location.reload();
+  };
+  return (
+    <form className="engine-address" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <label className="auth-label" htmlFor="engine-url">Engine address</label>
+      <input id="engine-url" className="auth-input mono" value={v} onChange={(e) => setV(e.target.value)} spellCheck={false}
+             placeholder={API_BASE.replace(/\/api$/, "")} />
+      <button type="submit" className="quiet-button">Use this address</button>
+    </form>
+  );
+}
+
 export default function AuthGate({ children }) {
   const [status, setStatus] = useState(null);       // /api/auth/status
   const [up, setUp] = useState(null);
@@ -210,8 +228,9 @@ export default function AuthGate({ children }) {
       <div className="auth-stack">
         {status.offline
           ? <div className="auth-card"><div className="auth-brand"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Syntra AI</span></div>
-              <h1 className="auth-title">Sign in</h1>
-              <p className="auth-lede">Start the engine, then retry. On Windows run scripts\start-windows.ps1</p></div>
+              <h1 className="auth-title">Start Syntra on this computer</h1>
+              <p className="auth-lede">Run start-local.bat in C:\Users\Use\Syntra-AI, then Retry. If the browser asks to reach devices on your local network, allow it.</p>
+              <EngineAddress onSaved={load} /></div>
           : <AuthCard key={status.accounts_exist ? "acc" : "first"} status={status}
                       onSignedIn={(user) => setStatus((s) => ({ ...s, user, accounts_exist: true }))} />}
         <EngineReadout up={up} onRetry={load} />

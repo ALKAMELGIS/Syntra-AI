@@ -1,18 +1,15 @@
-# Publishes a short notice page to GitHub Pages: Syntra AI no longer runs on
-# any public server (Render, which this used to redirect to through the
-# syntra-ai Worker, is suspended) -- the owner runs it only on their own
-# computer now (docs/SETUP.md, start-local.bat, http://localhost:5291). This
-# used to redirect straight through to the hosted engine; there is no longer
-# a hosted engine to send anyone to, so this just says so instead.
+# Publishes the interface to GitHub Pages (https://alkamelgis.github.io/Syntra-AI/).
+# The engine still runs only on the owner's computer (start-local.bat): the page
+# talks to it at http://localhost:8011 (Chrome asks once to reach the local
+# network; allow it). Another address (a tunnel) can be saved on the page.
 #
-# One manual step this workflow cannot do itself: in the repo's
-# Settings > Pages, "Build and deployment > Source" must be set to
-# "GitHub Actions" (not "Deploy from a branch") for this to take effect.
+# Settings > Pages > Source must be "GitHub Actions".
 name: Deploy interface to GitHub Pages
 on:
   push:
     branches: [main]
     paths:
+      - "frontend/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -29,37 +26,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Write the notice page
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the interface for Pages
+        working-directory: frontend
+        env:
+          VITE_BASE: /Syntra-AI/
+          VITE_API_BASE_URL: http://localhost:8011/api
         run: |
-          mkdir -p pages-site
-          cat > pages-site/index.html <<'HTML'
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <title>Syntra AI</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>
-              body { font: 16px/1.5 system-ui, sans-serif; background: #111; color: #e8e8e8;
-                     display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; }
-              main { max-width: 32em; padding: 2em; }
-              code { background: #222; padding: 0.15em 0.4em; border-radius: 4px; }
-            </style>
-          </head>
-          <body>
-          <main>
-          <h1>Syntra AI now runs locally</h1>
-          <p>This system no longer runs on a public server. It runs only on its owner's
-          own computer: see <code>docs/SETUP.md</code> in this repository, run
-          <code>start-local.bat</code>, then open
-          <code>http://localhost:5291</code> on that machine.</p>
-          </main>
-          </body>
-          </html>
-          HTML
+          npm ci
+          npx vite build
+          cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages-site
+          path: frontend/dist
 
   deploy:
     needs: build

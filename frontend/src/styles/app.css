@@ -2548,7 +2548,7 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .class-menu-hint { color: var(--text-muted); font-size: var(--fs-11); margin-left: auto; }
 .class-menu-rename { padding: 4px; }
 .class-menu-rename .train-input { width: 148px; }
-.class-menu-colors { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 8px; width: 148px; }
+.class-menu-colors { flex-direction: row; flex-wrap: wrap; gap: 8px; padding: 8px; width: 148px; }
 .class-color-swatch {
   width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--panel-border); padding: 0; cursor: pointer;
 }
@@ -2799,3 +2799,6 @@ input[type=range].gauge:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px 
 .run-scope .link-button { margin-left: auto; font-size: var(--fs-12); }
 .run-scope-dot { width: 8px; height: 8px; border-radius: 2px; border: 1px solid var(--text-muted); flex: none; }
 .run-scope-dot.area { border: 1.5px dashed var(--aoi); }
+.engine-address { display: grid; gap: 8px; margin-top: 16px; }
+.engine-address input { height: 36px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--panel-border); background: var(--bg); color: var(--text); font-size: var(--fs-13); }
+.engine-address .auth-label { font-size: var(--fs-12); color: var(--text-dim); }

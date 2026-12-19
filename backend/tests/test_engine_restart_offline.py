@@ -75,3 +75,13 @@ def test_a_finished_run_can_be_deleted_for_good():
     r = c.delete("/api/jobs/gone-1")
     assert r.status_code == 200 and not d.exists() and get_store().get("gone-1") is None
     assert c.delete("/api/jobs/..").status_code in (400, 404, 405)
+
+
+def test_the_github_pages_interface_may_call_this_engine():
+    c = TestClient(main_app())
+    o = "https://alkamelgis.github.io"
+    r = c.options("/api/health", headers={"Origin": o, "Access-Control-Request-Method": "GET",
+                                           "Access-Control-Request-Private-Network": "true"})
+    assert r.headers.get("access-control-allow-origin") == o
+    assert r.headers.get("access-control-allow-private-network") == "true"
+    assert c.get("/api/health", headers={"Origin": o}).headers.get("access-control-allow-origin") == o
