@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / "src"
 URL = "https://codeload.github.com/ALKAMELGIS/Syntra-AI/tar.gz/refs/heads/main"
 
+os.environ.setdefault("SYNTRA_GRADIO_PAGE", "0")      # Pages calls this engine with cookies: no Gradio CORS layer
 os.environ.setdefault("SYNTRA_DATA_DIR", str(HERE / "data"))
 Path(os.environ["SYNTRA_DATA_DIR"]).mkdir(parents=True, exist_ok=True)
 
