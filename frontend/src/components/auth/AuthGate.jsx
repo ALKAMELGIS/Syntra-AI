@@ -228,8 +228,11 @@ export default function AuthGate({ children }) {
       <div className="auth-stack">
         {status.offline
           ? <div className="auth-card"><div className="auth-brand"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Syntra AI</span></div>
-              <h1 className="auth-title">Start Syntra on this computer</h1>
-              <p className="auth-lede">Run start-local.bat in C:\Users\Use\Syntra-AI, then Retry. If the browser asks to reach devices on your local network, allow it.</p>
+              {/^https:/.test(API_BASE) && !/localhost|127\.0\.0\.1/.test(API_BASE)
+                ? <><h1 className="auth-title">The engine is waking up</h1>
+                    <p className="auth-lede">After a quiet spell it takes a minute or two to start. Retry shortly.</p></>
+                : <><h1 className="auth-title">Start Syntra on this computer</h1>
+                    <p className="auth-lede">Run start-local.bat in C:\Users\Use\Syntra-AI, then Retry. If the browser asks to reach devices on your local network, allow it.</p></>}
               <EngineAddress onSaved={load} /></div>
           : <AuthCard key={status.accounts_exist ? "acc" : "first"} status={status}
                       onSignedIn={(user) => setStatus((s) => ({ ...s, user, accounts_exist: true }))} />}

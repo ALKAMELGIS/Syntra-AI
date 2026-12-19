@@ -36,7 +36,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_BASE: /Syntra-AI/
-          VITE_API_BASE_URL: http://localhost:8011/api
+          VITE_API_BASE_URL: https://alkamelgis-syntra-engine.hf.space/api
         run: |
           npm ci
           npx vite build
